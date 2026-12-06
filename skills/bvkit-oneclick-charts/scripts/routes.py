@@ -25,6 +25,12 @@ ROUTES = {
     "18": ("volume", "体数据正交切片 + 参数记录"),
     "19": ("animation", "动画 + 静态替代"),
     "20": ("review", "视觉论证草图与修辞审计（输出检查清单，不产图）"),
+    "21": ("bar", "分类高低对比（柱状/条形），0 基线 + 柱端标值"),
+    "22": ("pie", "占比构成（饼/环形），超限合并 + 百分比核对"),
+    "23": ("sankey", "流量去向（桑基图），左进右出带宽=流量"),
+    "24": ("chord", "关系弦图，弧长与线宽按权重比例"),
+    "25": ("waterfall", "变化拆解（瀑布图），分项之和核对总变化"),
+    "26": ("forest", "效应量森林图（meta 分析），每行一项研究+CI，合并效应菱形"),
 }
 
 # 每章必须满足的口径规则（review 阶段执行；render 阶段自动落到 audit.checks）
@@ -49,6 +55,14 @@ RULES = {
     "18": ["params_recorded", "colorbar_present", "slice_position_stated"],
     "19": ["static_alternative", "identity_preserved"],
     "20": ["claim_evidence_paired"],
+    "21": ["zero_baseline", "no_dual_axis", "bar_sorted_declared", "value_labels_present",
+           "missing_marked_not_zeroed"],
+    "22": ["slices_sum_to_total", "max_slices_declared", "percent_labels_present",
+           "nonpositive_dropped"],
+    "23": ["flow_conserved", "threshold_declared"],
+    "24": ["threshold_declared", "flow_conserved"],
+    "25": ["parts_sum_balanced", "zero_baseline"],
+    "26": ["ci_ordered", "ref_line_present", "pooled_declared", "effect_scale_declared"],
 }
 
 # 规则的人类可读说明（同时用于 review 输出与文档生成）
@@ -97,6 +111,18 @@ RULE_DOC = {
     "static_alternative": "动画必须提供静态替代视图",
     "identity_preserved": "动画过渡必须保持对象身份（同色同大小）",
     "claim_evidence_paired": "每个视觉断言必须配可指认证据",
+    "bar_sorted_declared": "柱状图的排序方式必须声明（原序/升/降），否则读者无法判断是否在挑数据",
+    "value_labels_present": "柱端必须标数值，避免只靠目测比较长度",
+    "slices_sum_to_total": "各片占比之和必须等于 100%",
+    "max_slices_declared": "饼图切片上限必须声明（默认 8），超出部分合并为「其他」",
+    "percent_labels_present": "饼图必须标百分比，只标绝对值无法核对占比",
+    "nonpositive_dropped": "零值与负值无法参与占比，必须剔除并记录，不得当成 0% 画",
+    "flow_conserved": "流量图必须声明总量，且带宽与流量严格成比例",
+    "parts_sum_balanced": "瀑布图分项之和必须等于声明的总变化，差额必须标注，不得静默抹平",
+    "ci_ordered": "森林图每项研究必须满足 下限<=效应量<=上限，写反或越界必须剔除并记录",
+    "ref_line_present": "森林图必须画出无效参考线（OR/RR/HR=1，MD/SMD=0），auto 推断需声明",
+    "pooled_declared": "森林图合并效应必须显式声明，未声明不得编造汇总值",
+    "effect_scale_declared": "森林图必须声明效应尺度（OR/RR/MD 等）及是否对数轴",
 }
 
 
@@ -130,6 +156,12 @@ KINDS = {
     "animation": ("19", "逐帧实体位置或状态", "GIF + 起止帧静态替代"),
     "soundmap": ("17", "一列数值序列", "视觉 + 音高映射（可写 wav）"),
     "review": ("01", "已有图或 spec（不产图）", "只输出评审清单与改版建议"),
+    "bar": ("21", "一列类别 + 一列数值（可多列做分组）", "柱状/条形对比，0 基线，柱端标数值"),
+    "pie": ("22", "一列类别 + 一列数值", "饼图/环形图，超 8 类合并「其他」"),
+    "sankey": ("23", "两列节点 + 一列权重（与 network 同格式）", "桑基流量图，左进右出，带宽=流量"),
+    "chord": ("24", "两列节点 + 一列权重（与 network 同格式）", "关系弦图，弧长与线宽按权重比例"),
+    "waterfall": ("25", "一列类别 + 一列增减数值（可标期初/期末）", "瀑布图，分项核对总变化，差额标注"),
+    "forest": ("26", "研究名 + 效应量 + CI下限 + CI上限（可选权重）", "森林图（meta 分析），无效线+合并效应菱形"),
 }
 
 

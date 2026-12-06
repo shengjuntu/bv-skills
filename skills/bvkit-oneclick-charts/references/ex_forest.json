@@ -1,0 +1,20 @@
+{
+  "kind": "forest",
+  "title": "森林图示例：某干预的合并效应（OR）",
+  "note": "示例数据，仅演示画法；实际 meta 分析需声明研究来源与异质性",
+  "out": "out/forest_studies",
+  "formats": ["png"],
+  "data": {"path": "references/forest_studies.csv"},
+  "params": {
+    "study": "study",
+    "effect": "effect",
+    "low": "low",
+    "high": "high",
+    "weight": "weight",
+    "scale": "or",
+    "pooled": 0.92,
+    "pooled_low": 0.84,
+    "pooled_high": 1.01,
+    "xlabel": "比值比 OR（对数尺度）"
+  }
+}

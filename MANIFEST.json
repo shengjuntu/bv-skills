@@ -1,18 +1,18 @@
 {
   "name": "bv-skills",
-  "version": "2.1.1",
-  "date": "2026-11-12",
+  "version": "2.5.0",
+  "date": "2026-12-06",
   "lang": "zh-CN",
   "derived_from": "beautiful-visualization-skills-v1.0.0",
-  "chapters": 20,
+  "chapters": 26,
   "skills": [
     {
       "name": "bvkit-oneclick-charts",
-      "display_name": "数据图表一键出图",
+      "display_name": "数据可视化一键出图",
       "path": "skills/bvkit-oneclick-charts",
       "entry": "SKILL.md",
       "runtime": "python3",
-      "renderers": 10,
+      "renderers": 16,
       "cli": [
         "guide",
         "list",
@@ -23,22 +23,23 @@
         "selftest"
       ],
       "entry_style": "按图表意图（kind）调用；chapter 仅作内部溯源与精确复刻入口",
-      "kinds": 17
+      "kinds": 23
     }
   ],
   "layout": {
     "root": "SKILL.md at package root",
     "subdirs": [
       "references",
-      "scripts"
+      "scripts",
+      "tests"
     ],
     "depth_limit": "root/<dir>/<file> only — the market parser rejects deeper nesting",
     "flat": "python modules flattened into scripts/ (entry scripts/cli.py), specs and csv flattened into references/",
-    "note": "bvkit/ 与 examples/ 不在 WorkBuddy 白名单，且三级目录会被判「目录层级超限」，故平铺"
+    "note": "bvkit/ 与 examples/ 不在 WorkBuddy 白名单；python 模块平铺到 scripts/，spec 与 csv 平铺到 references/，边界回归放 tests/。v2.2.0 起加入的 tests/ 已随 v2.3.0 过审发布。"
   },
   "market": {
     "platform": "workbuddy",
-    "upload_zip": "workbuddy-bvkit-oneclick-charts.zip (root = SKILL.md, references/, scripts/)",
+    "upload_zip": "bvkit-oneclick-charts-2.5.0.zip (root = SKILL.md, references/, scripts/, tests/)",
     "required_fields": [
       "name",
       "display_name",
@@ -99,10 +100,77 @@
           "渲染器图内补写音高映射公式；similarity 改为与 network 同数据、只改阈值以演示阈值敏感性"
         ],
         "unchanged": "name 保持 bvkit-oneclick-charts；kind_map / chapter_map 不变"
+      },
+      {
+        "version": "2.2.0",
+        "display_name": "数据可视化一键出图",
+        "date": "2026-11-24",
+        "status": "已过审发布",
+        "why": "补上最常用的分类对比与占比构成图",
+        "changes": [
+          "新增 bar/pie 渲染器：柱状/条形/分组柱、饼图/环形图",
+          "bar 强制 0 基线、柱端标值、排序声明、缺失留空不补零",
+          "pie 超 8 类合并其他、百分比总和核对、零负值剔除并记录",
+          "修复 trend 1-2 点崩溃、空表、y/x 列错误提示、export 格式大小写等首跑问题"
+        ],
+        "unchanged": "name 保持 bvkit-oneclick-charts，沿用同一资产 ID"
+      },
+      {
+        "version": "2.2.1",
+        "display_name": "数据可视化一键出图",
+        "date": "2026-11-27",
+        "status": "已过审发布",
+        "why": "首跑与边界修复",
+        "changes": [
+          "修复 bar 类别名被 validate 数值化、pie 负值崩溃等边界问题",
+          "优化缺列提示与 audit 绝对路径"
+        ],
+        "unchanged": "name 与资产 ID 不变"
+      },
+      {
+        "version": "2.3.0",
+        "display_name": "数据可视化一键出图",
+        "date": "2026-11-27",
+        "status": "已过审发布",
+        "why": "新增普通软件难画的关系与流量图",
+        "changes": [
+          "新增 sankey/chord 渲染器：桑基流量图与关系弦图",
+          "流量守恒、阈值以下合并其他、零负权重剔除并记录",
+          "tests/edge_cases.py 纳入包内并随本版过审发布"
+        ],
+        "unchanged": "name 与资产 ID 不变"
+      },
+      {
+        "version": "2.4.0",
+        "display_name": "数据可视化一键出图",
+        "date": "2026-12-06",
+        "status": "已打包，上传流程待完成",
+        "why": "新增变化拆解图，强化不可替代性",
+        "changes": [
+          "新增 waterfall 渲染器：期初→增减→期末的瀑布图",
+          "分项之和与总变化核对，差额明确标注，绝不静默抹平"
+        ],
+        "unchanged": "name 与资产 ID 不变；本版内容已并入 2.5.0，无需单独提交"
+      },
+      {
+        "version": "2.5.0",
+        "display_name": "数据可视化一键出图",
+        "date": "2026-12-06",
+        "status": "待提交",
+        "why": "新增 meta 分析森林图，进一步强化普通软件难做的图表能力",
+        "changes": [
+          "新增 forest 渲染器（章节 26）：方块点估计、CI 横线、无效线、合并效应菱形",
+          "支持 OR/RR/HR/MD/SMD；OR/RR/HR 自动对数轴与无效线 1",
+          "权重可选；未声明合并效应不编造；对数尺度显式声明",
+          "新增审计规则 ci_ordered/ref_line_present/pooled_declared/effect_scale_declared",
+          "新增 ex_forest.json 与 forest_studies.csv；边界回归扩展到 26 项",
+          "修复森林图显式列名写错时静默回退到同名列的问题，改为报可用列"
+        ],
+        "unchanged": "name 保持 bvkit-oneclick-charts，沿用同一资产 ID"
       }
     ],
-    "current": "v2.0.0 / v2.1.0 已发布；v2.1.1 审核中（同一资产 os_d3402337d1449c2e）",
-    "note": "v2.1.1 提交时 v2.1.0 已审核通过，市场侧没有审核中的版本占位，因此直接更新；审核通过前，市场安装到的是 v2.1.0（6 份示例），与本仓库的 18 份示例不一致"
+    "current": "v2.3.0 已发布；v2.5.0 待提交（含 v2.4.0 瀑布图与 v2.5.0 森林图）",
+    "note": "市场最新已发布版本为 v2.3.0。v2.4.0 已打包但上传卡在登录验证；v2.5.0 已包含 v2.4.0 全部内容并新增森林图，下次可直接更新到 v2.5.0。"
   },
   "kind_map": {
     "trend": "02",
@@ -121,7 +189,13 @@
     "volume": "18",
     "animation": "19",
     "soundmap": "17",
-    "review": "01"
+    "review": "01",
+    "bar": "21",
+    "pie": "22",
+    "sankey": "23",
+    "chord": "24",
+    "waterfall": "25",
+    "forest": "26"
   },
   "chapter_map": {
     "01": "review",
@@ -143,7 +217,13 @@
     "17": "multimodal",
     "18": "volume",
     "19": "animation",
-    "20": "review"
+    "20": "review",
+    "21": "bar",
+    "22": "pie",
+    "23": "sankey",
+    "24": "chord",
+    "25": "waterfall",
+    "26": "forest"
   },
   "requirements": {
     "required": [
@@ -171,19 +251,20 @@
   "verification": {
     "selftest_samples": 13,
     "negative_checks": 5,
-    "examples": 18,
-    "examples_result": "17 个 kind 全部 exit=0；ex_review 只打印评审清单（无图）",
-    "visual_inspection": "16 张 PNG 逐张目检（review 不产图）",
-    "package_check": "check_skill.py PASS（8 个必填字段 / 白名单 / 目录 ≤2 层）",
-    "final": "check_skill PASS; selftest 13/13 + 5/5 反例 PASS; 17 例 exit=0; 16 张图目检通过",
-    "limits": "色盲模拟、体数据独立重建、音高盲听未做，写在 audit 的 limits 里"
+    "examples": 24,
+    "examples_result": "18 份数据表/评审示例直接渲染通过；森林图 4 条规则全满足；内联参数类沿用 selftest 验证",
+    "visual_inspection": "柱/饼/桑基/弦图/瀑布/森林图均已目检；森林图表头、CI、无效线、合并菱形清晰",
+    "package_check": "check_skill.py PASS（8 个必填字段 / 白名单含 tests / description 安全 / 目录 ≤2 层）",
+    "final": "selftest 13/13 + 5/5 反例 PASS; edge_cases 26/26 PASS; 森林图示例 4/4 规则 PASS",
+    "limits": "色盲模拟、体数据独立重建、音高盲听未做，写在 audit 的 limits 里",
+    "edge_cases": "26/26 PASS（含森林图 5 项）"
   },
   "examples": {
     "index": "skills/bvkit-oneclick-charts/references/examples.md",
-    "specs": 18,
-    "kinds_covered": 17,
+    "specs": 24,
+    "kinds_covered": 23,
     "chapter_example": "ex02_narrative.json",
-    "data_files": 11,
+    "data_files": 17,
     "rule": "例子即说明书：每份 spec 自带数据、可单独跑通、只放必需参数 + 一个体现口径的可选项"
   }
 }

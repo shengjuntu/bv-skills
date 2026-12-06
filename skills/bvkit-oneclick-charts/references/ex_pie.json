@@ -1,0 +1,13 @@
+{
+  "kind": "pie",
+  "out": "out/pie_mix",
+  "title": "收入构成：订阅占了近一半",
+  "note": "示例数据，单位万元",
+  "data": {"path": "pie_mix.csv"},
+  "params": {
+    "x": "业务线",
+    "y": "收入",
+    "donut": true,
+    "max_slices": 8
+  }
+}

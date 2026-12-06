@@ -1,0 +1,280 @@
+"""bvkit 边界用例回归：不依赖网络，纯本地，10 秒内跑完。
+
+用法：
+    python3 tests/edge_cases.py
+
+每个用例断言「用户能看懂的错误」或「能正常出图」，覆盖首跑最容易踩的坑：
+空表、列名写错、时间格式、formats 大小写、缺 out、缺 title、audit 产物路径。
+"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+CLI = os.path.join(HERE, "..", "scripts", "cli.py")
+
+FOUR_ROWS = "m,v\n2024-01,1\n2024-02,2\n2024-03,3\n2024-04,4\n"
+TWO_ROWS = "m,v\n2024-01,1\n2024-02,2\n"
+
+results = []
+
+
+def run(tmp, spec):
+    path = os.path.join(tmp, "spec.json")
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(spec, f, ensure_ascii=False)
+    p = subprocess.run([sys.executable, CLI, "render", "--spec", path],
+                       cwd=tmp, capture_output=True, text=True)
+    return p.returncode, (p.stdout or "") + (p.stderr or "")
+
+
+def check(name, cond, detail=""):
+    results.append((name, bool(cond), detail))
+    print("  [%s] %s%s" % ("PASS" if cond else "FAIL", name,
+                           "" if cond else "  <- " + detail.replace("\n", " ")[:200]))
+
+
+def base(**kw):
+    d = {"kind": "trend", "out": "o", "title": "t", "note": "示例",
+         "data": {"path": "d.csv"}, "params": {"x": "m", "series": [{"name": "v", "y": "v"}]}}
+    d.update(kw)
+    return d
+
+
+def main():
+    with tempfile.TemporaryDirectory() as tmp:
+        open(os.path.join(tmp, "d.csv"), "w").write(FOUR_ROWS)
+        open(os.path.join(tmp, "d2.csv"), "w").write(TWO_ROWS)
+        open(os.path.join(tmp, "empty.csv"), "w").write("")
+
+        print("edge cases:")
+
+        # 1. 只有 2 个时间点（小于 3 条时不触发年月自动识别，过去会 TypeError）
+        code, out = run(tmp, base(data={"path": "d2.csv"}))
+        check("2 点时间序列能出图", code == 0 and os.path.exists(os.path.join(tmp, "o.png")), out)
+
+        # 2. 空表：要报 BV_DATA，不能 TypeError
+        code, out = run(tmp, base(data={"path": "empty.csv"}))
+        check("空表报 BV_DATA", "BV_DATA" in out and "空表" in out, out)
+
+        # 3. x 列写错：提示可用列
+        code, out = run(tmp, base(params={"x": "nope", "series": [{"name": "v", "y": "v"}]}))
+        check("x 列不存在提示可用列", "BV_SPEC" in out and "可用列" in out, out)
+
+        # 4. y 列写错：不能崩在 matplotlib
+        code, out = run(tmp, base(params={"x": "m", "series": [{"name": "v", "y": "nope"}]}))
+        check("y 列不存在提示可用列", "BV_SPEC" in out and "可用列" in out, out)
+
+        # 5. formats 大写：应生成 .png，不生成 .PNG
+        code, out = run(tmp, base(out="o_case", formats=["PNG"]))
+        check("formats 大写 PNG 归一化",
+              os.path.exists(os.path.join(tmp, "o_case.png"))
+              and not os.path.exists(os.path.join(tmp, "o_case.PNG")), out)
+
+        # 6. formats 非法：明确报错而不是静默出别的格式
+        code, out = run(tmp, base(out="o_bad", formats=["jpeg"]))
+        check("非法 formats 被拒", "BV_SPEC" in out and "png" in out, out)
+
+        # 7. 缺 out：评审拦截并给出对的规则名
+        spec = base()
+        spec.pop("out")
+        code, out = run(tmp, spec)
+        check("缺 out 被拦截", code == 3 and "must_have_out" in out, out)
+
+        # 8. 缺 title：不再拦截，用文件名兜底
+        spec = base(out="o_notitle")
+        spec.pop("title")
+        code, out = run(tmp, spec)
+        check("缺 title 仍能出图", code == 0 and os.path.exists(os.path.join(tmp, "o_notitle.png")), out)
+
+        # 9. audit 记录产物绝对路径
+        audit = os.path.join(tmp, "o_case.audit.json")
+        ok = False
+        if os.path.exists(audit):
+            d = json.load(open(audit, encoding="utf-8"))
+            ok = bool(d.get("output")) and os.path.isabs(d["output"][0])
+        check("audit.output 记录绝对路径", ok, "audit.json 缺 output")
+
+        # 10. stdout 打印绝对路径，避免产物"跑丢"
+        code, out = run(tmp, base(out="o_abs"))
+        check("stdout 打印绝对路径", os.path.join(tmp, "o_abs.png") in out, out)
+
+        # ---- bar / pie（v2.2.0 新增类型）----
+        with open(os.path.join(tmp, "bar.csv"), "w", encoding="utf-8") as f:
+            f.write("cat,val\nA,5\nB,\nC,3\nD,8\n")
+
+        # 11. bar：0 基线出图，缺失类别不补零且记账
+        spec = {"kind": "bar", "out": "o_bar", "title": "t", "note": "示例",
+                "data": {"path": "bar.csv"}, "params": {"x": "cat", "y": "val"}}
+        code, out = run(tmp, spec)
+        d = json.load(open(os.path.join(tmp, "o_bar.audit.json"))) if code == 0 else {}
+        ok = (code == 0 and os.path.exists(os.path.join(tmp, "o_bar.png"))
+              and d.get("checks", {}).get("zero_baseline") is True
+              and any(m.startswith("B") for m in d.get("missing", [])))
+        check("bar 出图且缺失不补零", ok, out)
+
+        # 12. bar：列名写错给可用列提示
+        spec = {"kind": "bar", "out": "o_bar2", "title": "t", "data": {"path": "bar.csv"},
+                "params": {"x": "cat", "y": "nope"}}
+        code, out = run(tmp, spec)
+        check("bar 列名写错给可用列", code != 0 and "可用列" in out, out)
+
+        # 13. bar：top_n 截断必须入 audit
+        spec = {"kind": "bar", "out": "o_bar3", "title": "t", "data": {"path": "bar.csv"},
+                "params": {"x": "cat", "y": "val", "top_n": 2}}
+        code, out = run(tmp, spec)
+        d = json.load(open(os.path.join(tmp, "o_bar3.audit.json"))) if code == 0 else {}
+        ok = code == 0 and len(d.get("dropped", [])) == 2 and d.get("checks", {}).get("truncated") == 2
+        check("bar top_n 截断入 audit", ok, out)
+
+        # 14. pie：超 8 类自动合并「其他」并记账
+        with open(os.path.join(tmp, "pie.csv"), "w", encoding="utf-8") as f:
+            f.write("k,v\n" + "\n".join("c%d,%d" % (i, 10 + i) for i in range(10)) + "\n")
+        spec = {"kind": "pie", "out": "o_pie", "title": "t", "note": "示例",
+                "data": {"path": "pie.csv"}, "params": {"x": "k", "y": "v"}}
+        code, out = run(tmp, spec)
+        d = json.load(open(os.path.join(tmp, "o_pie.audit.json"))) if code == 0 else {}
+        ok = (code == 0 and os.path.exists(os.path.join(tmp, "o_pie.png"))
+              and any("并入「其他」" in x for x in d.get("dropped", []))
+              and d.get("checks", {}).get("slices_sum_to_total") is True)
+        check("pie 超 8 类合并并记账", ok, out)
+
+        # 15. pie：负值剔除，不参与占比
+        with open(os.path.join(tmp, "pie2.csv"), "w", encoding="utf-8") as f:
+            f.write("k,v\nA,6\nB,4\nC,-3\n")
+        spec = {"kind": "pie", "out": "o_pie2", "title": "t", "note": "示例",
+                "data": {"path": "pie2.csv"}, "params": {"x": "k", "y": "v"}}
+        code, out = run(tmp, spec)
+        d = json.load(open(os.path.join(tmp, "o_pie2.audit.json"))) if code == 0 else {}
+        ok = code == 0 and any(m.startswith("C") for m in d.get("missing", []))
+        check("pie 负值剔除并记录", ok, out)
+
+        # 16. sankey：出图，守恒声明，阈值过滤记账
+        with open(os.path.join(tmp, "sk.csv"), "w", encoding="utf-8") as f:
+            f.write("src,tgt,w\nA,B,100\nB,C,60\nA,C,30\nA,D,5\n")
+        spec = {"kind": "sankey", "out": "o_sk", "title": "t", "note": "示例",
+                "data": {"path": "sk.csv"},
+                "params": {"source": "src", "target": "tgt", "weight": "w", "threshold": 20}}
+        code, out = run(tmp, spec)
+        d = json.load(open(os.path.join(tmp, "o_sk.audit.json"))) if code == 0 else {}
+        ok = (code == 0 and os.path.exists(os.path.join(tmp, "o_sk.png"))
+              and d.get("checks", {}).get("flow_conserved") is True
+              and any("A→D" in x for x in d.get("dropped", [])))
+        check("sankey 出图且阈值记账", ok, out)
+
+        # 17. chord：出图，负权重剔除
+        spec = {"kind": "chord", "out": "o_ch", "title": "t", "note": "示例",
+                "data": {"path": "sk.csv"},
+                "params": {"source": "src", "target": "tgt", "weight": "w", "threshold": 20}}
+        code, out = run(tmp, spec)
+        d = json.load(open(os.path.join(tmp, "o_ch.audit.json"))) if code == 0 else {}
+        ok = (code == 0 and os.path.exists(os.path.join(tmp, "o_ch.png"))
+              and d.get("checks", {}).get("links") == 4
+              and d.get("checks", {}).get("threshold_set") is True)
+        check("chord 出图且阈值生效", ok, out)
+
+        # 18. sankey：缺列给可用列提示
+        spec = {"kind": "sankey", "out": "o_sk2", "title": "t", "data": {"path": "sk.csv"},
+                "params": {"source": "src", "target": "nope", "weight": "w"}}
+        code, out = run(tmp, spec)
+        check("sankey 列名写错给可用列", code != 0 and "可用列" in out, out)
+
+        # 19. waterfall：分项之和 = 总变化，balanced=True
+        with open(os.path.join(tmp, "wf.csv"), "w", encoding="utf-8") as f:
+            f.write("项目,变化\n期初,100\nA,40\nB,-15\n期末,125\n")
+        spec = {"kind": "waterfall", "out": "o_wf", "title": "t", "data": {"path": "wf.csv"},
+                "params": {"x": "项目", "y": "变化", "start_label": "期初", "end_label": "期末"}}
+        code, out = run(tmp, spec)
+        d = json.load(open(os.path.join(tmp, "o_wf.audit.json"))) if code == 0 else {}
+        ok = (code == 0 and os.path.exists(os.path.join(tmp, "o_wf.png"))
+              and d.get("checks", {}).get("balanced") is True
+              and d.get("checks", {}).get("delta") == 0)
+        check("waterfall 分项对上总额", ok, out)
+
+        # 20. waterfall：故意对不上，delta 非零且 balanced=False（不静默抹平）
+        spec = {"kind": "waterfall", "out": "o_wf2", "title": "t", "data": {"path": "wf.csv"},
+                "params": {"x": "项目", "y": "变化", "start_label": "期初", "end_label": "期末", "end": 150}}
+        code, out = run(tmp, spec)
+        d = json.load(open(os.path.join(tmp, "o_wf2.audit.json"))) if code == 0 else {}
+        ok = (code == 0 and d.get("checks", {}).get("balanced") is False
+              and d.get("checks", {}).get("delta") == -25)
+        check("waterfall 对不上标注差额", ok, out)
+
+        # 21. waterfall：缺列给可用列提示
+        spec = {"kind": "waterfall", "out": "o_wf3", "title": "t", "data": {"path": "wf.csv"},
+                "params": {"x": "nope", "y": "变化"}}
+        code, out = run(tmp, spec)
+        check("waterfall 列名写错给可用列", code != 0 and "可用列" in out, out)
+
+        # 22. forest：正常出图，CI 有序、合并效应、权重生效
+        with open(os.path.join(tmp, "ft.csv"), "w", encoding="utf-8") as f:
+            f.write("study,effect,low,high,weight\nA,0.85,0.72,1.00,12\nB,0.92,0.78,1.09,9\n"
+                    "C,1.10,0.91,1.33,7\n")
+        spec = {"kind": "forest", "out": "o_ft", "title": "t", "data": {"path": "ft.csv"},
+                "params": {"study": "study", "effect": "effect", "low": "low", "high": "high",
+                           "weight": "weight", "scale": "or", "pooled": 0.95,
+                           "pooled_low": 0.85, "pooled_high": 1.06}}
+        code, out = run(tmp, spec)
+        d = json.load(open(os.path.join(tmp, "o_ft.audit.json"))) if code == 0 else {}
+        ok = (code == 0 and os.path.exists(os.path.join(tmp, "o_ft.png"))
+              and d.get("checks", {}).get("ci_ordered") is True
+              and d.get("checks", {}).get("pooled_declared") is True
+              and d.get("checks", {}).get("weight_used") is True
+              and d.get("checks", {}).get("n_valid") == 3)
+        check("forest 出图且审计完整", ok, out)
+
+        # 23. forest：CI 写反会被剔除并记录，不静默画图
+        with open(os.path.join(tmp, "ft_bad.csv"), "w", encoding="utf-8") as f:
+            f.write("study,effect,low,high\nA,0.85,1.20,0.72\nB,0.92,0.78,1.09\n")
+        spec = {"kind": "forest", "out": "o_ft2", "title": "t", "data": {"path": "ft_bad.csv"},
+                "params": {"study": "study", "effect": "effect", "low": "low", "high": "high",
+                           "scale": "md", "ref": 0}}
+        code, out = run(tmp, spec)
+        d = json.load(open(os.path.join(tmp, "o_ft2.audit.json"))) if code == 0 else {}
+        ok = (code == 0 and os.path.exists(os.path.join(tmp, "o_ft2.png"))
+              and d.get("checks", {}).get("n_invalid_ci") == 1
+              and d.get("checks", {}).get("n_valid") == 1
+              and any("A" in str(x) for x in d.get("missing", [])))
+        check("forest CI 写反被剔除并记录", ok, out)
+
+        # 24. forest：效应量落在区间外也被剔除
+        with open(os.path.join(tmp, "ft_out.csv"), "w", encoding="utf-8") as f:
+            f.write("study,effect,low,high\nA,2.00,0.72,1.00\nB,0.92,0.78,1.09\n")
+        spec = {"kind": "forest", "out": "o_ft3", "title": "t", "data": {"path": "ft_out.csv"},
+                "params": {"study": "study", "effect": "effect", "low": "low", "high": "high",
+                           "scale": "md", "ref": 0}}
+        code, out = run(tmp, spec)
+        d = json.load(open(os.path.join(tmp, "o_ft3.audit.json"))) if code == 0 else {}
+        ok = (code == 0 and d.get("checks", {}).get("n_invalid_ci") == 1
+              and d.get("checks", {}).get("n_valid") == 1)
+        check("forest 效应越界被剔除", ok, out)
+
+        # 25. forest：缺效应量列给可用列提示
+        spec = {"kind": "forest", "out": "o_ft4", "title": "t", "data": {"path": "ft.csv"},
+                "params": {"study": "study", "effect": "nope", "low": "low", "high": "high"}}
+        code, out = run(tmp, spec)
+        check("forest 列名写错给可用列", code != 0 and "可用列" in out, out)
+
+        # 26. forest：无权重时方块等大（weight_used=False），无合并效应不编造
+        with open(os.path.join(tmp, "ft_now.csv"), "w", encoding="utf-8") as f:
+            f.write("study,effect,low,high\nA,0.85,0.72,1.00\nB,0.92,0.78,1.09\n")
+        spec = {"kind": "forest", "out": "o_ft5", "title": "t", "data": {"path": "ft_now.csv"},
+                "params": {"study": "study", "effect": "effect", "low": "low", "high": "high",
+                           "scale": "or"}}
+        code, out = run(tmp, spec)
+        d = json.load(open(os.path.join(tmp, "o_ft5.audit.json"))) if code == 0 else {}
+        ok = (code == 0 and d.get("checks", {}).get("weight_used") is False
+              and d.get("checks", {}).get("pooled_declared") is False
+              and d.get("checks", {}).get("log_scale") is True)
+        check("forest 无权重/无合并如实标注", ok, out)
+
+    failed = [r for r in results if not r[1]]
+    print("\nresult: %s (%d checks, %d failed)" % ("PASS" if not failed else "FAIL",
+                                                   len(results), len(failed)))
+    return 0 if not failed else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

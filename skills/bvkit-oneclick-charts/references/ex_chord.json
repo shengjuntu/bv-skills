@@ -1,0 +1,8 @@
+{
+  "kind": "chord",
+  "out": "out/chord_rel",
+  "title": "各系统之间的调用关系",
+  "note": "示例数据，单位次/天",
+  "data": {"path": "chord_rel.csv"},
+  "params": {"source": "系统A", "target": "系统B", "weight": "调用次数", "threshold": 50}
+}

@@ -1,0 +1,15 @@
+{
+  "kind": "sankey",
+  "out": "out/sankey_flow",
+  "title": "用户从哪来，流到哪去",
+  "note": "示例数据，单位人",
+  "data": {
+    "path": "sankey_flow.csv"
+  },
+  "params": {
+    "source": "来源",
+    "target": "去向",
+    "weight": "金额",
+    "threshold": 300
+  }
+}

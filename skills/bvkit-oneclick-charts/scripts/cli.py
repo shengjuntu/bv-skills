@@ -4,9 +4,13 @@ import json
 import os
 import sys
 
-from core import BVError, VERSION, export, setup_style, write_audit
+from core import BVDataError, BVError, BVSpecError, VERSION, export, setup_style, write_audit
 from renderers import RENDERERS
 from renderers2 import render_scatter, render_wordcloud
+from renderers3 import render_bar, render_pie
+from renderers4 import render_chord, render_sankey
+from renderers5 import render_waterfall
+from renderers6 import render_forest
 from review import format_findings, review_audit, review_spec
 from routes import KINDS, ROUTES, kind_info, resolve_kind, rules_for, route
 from validate import load_table, print_report, to_audit_checks, validate
@@ -14,6 +18,12 @@ from validate import load_table, print_report, to_audit_checks, validate
 ALL_RENDERERS = dict(RENDERERS)
 ALL_RENDERERS["scatter"] = render_scatter
 ALL_RENDERERS["wordcloud"] = render_wordcloud
+ALL_RENDERERS["bar"] = render_bar
+ALL_RENDERERS["pie"] = render_pie
+ALL_RENDERERS["sankey"] = render_sankey
+ALL_RENDERERS["chord"] = render_chord
+ALL_RENDERERS["waterfall"] = render_waterfall
+ALL_RENDERERS["forest"] = render_forest
 
 
 def _load_spec(path):
@@ -39,7 +49,7 @@ def _resolve(spec, spec_dir=None):
     if chapter is None:
         raise BVError(
             "spec 需要一个图表类型：'kind'（推荐，如 trend/heatmap/network/facets）"
-            "或 'chapter'（01-20）。跑 guide 子命令看全部 kind。"
+            "或 'chapter'（01-26）。跑 guide 子命令看全部 kind。"
         )
     renderer = spec.get("renderer")
     if not renderer:
@@ -95,7 +105,7 @@ def cmd_inspect(args):
         rd, task = route(ch)
     except KeyError:
         raise BVError(
-            "不认识 %r。可用图表类型（kind）: %s；也可以直接给章节号 01-20。"
+            "不认识 %r。可用图表类型（kind）: %s；也可以直接给章节号 01-26。"
             "跑 `cli.py guide` 看每种类型需要什么数据。" % (t, ", ".join(sorted(KINDS)))
         )
     print("chapter %s -> renderer %s" % (ch, rd))
@@ -161,6 +171,7 @@ def cmd_render(args):
         return 2 if [f for f in findings if f["level"] == "error"] else 0
     style = setup_style(spec.get("font_path"), dpi=int(spec.get("dpi", 140)))
 
+    raw_rows = rows
     report = None
     if renderer not in ("geo", "volume", "multimodal", "animation") and rows:
         report, prepared = validate(rows, spec=spec, meta=meta)
@@ -178,20 +189,31 @@ def cmd_render(args):
         print(format_findings(blocking), file=sys.stderr)
         return 3
 
-    out = spec["out"]
-    os.makedirs(os.path.dirname(os.path.abspath(out)) or ".", exist_ok=True)
+    out = spec.get("out")
+    if not out:
+        raise BVSpecError("spec 缺少 out（产物路径前缀，如 \"out/sales\"，不要带扩展名）")
+    if not rows:
+        raise BVDataError("空表：%s 没有可画的数据行" % ((meta or {}).get("path") or "inline data"))
+    if not os.path.isabs(out):
+        out = os.path.abspath(out)
+    os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
     p = dict(spec.get("params") or {})
     p.setdefault("title", spec.get("title"))
+    if not (p.get("title") or spec.get("title")):
+        p["title"] = "%s（未命名，建议在 spec.title 写出这张图回答的问题）" % os.path.basename(out)
     p.setdefault("note", spec.get("note"))
     if renderer == "wordcloud":
         p.setdefault("font_path", style["font_path"])
-    fig, audit = ALL_RENDERERS[renderer](rows, p, dict(spec, chapter=chapter), meta)
+    # bar/pie 的类别列必须保留原始写法：validate 会把 "2024-01" 解析成 float，类别名就毁了
+    draw_rows = raw_rows if renderer in ("bar", "pie", "sankey", "chord", "waterfall", "forest") else rows
+    fig, audit = ALL_RENDERERS[renderer](draw_rows, p, dict(spec, chapter=chapter, out=out), meta)
     formats = spec.get("formats") or ["png"]
     written = export(fig, out, formats=formats)
 
     audit["checks"].update(to_audit_checks(report) if report else {})
     audit["checks"]["font"] = style["font_name"]
     audit["checks"]["renderer_mods"] = renderer
+    audit["output"] = [os.path.abspath(w) for w in written]
     base = os.path.splitext(written[0])[0]
     if out.lower().endswith((".png", ".svg", ".pdf")):
         base = os.path.splitext(out)[0]

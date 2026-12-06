@@ -112,3 +112,17 @@
 | `font_path` | 否 | CLI 会自动注入已探测到的 CJK 字体 |
 
 右侧固定出 Top-N 原始频次 + 占比条形面板，词云面积不可用于跨语料比较。
+
+## forest（26）
+
+| 参数 | 必填 | 说明 |
+| --- | --- | --- |
+| `study` / `effect` / `low` / `high` | 是 | 研究名、点估计、CI 下限、CI 上限列；也认 `name`/`est`/`ci_low`/`ci_high` 等列名 |
+| `weight` | 否 | 权重列，方块面积随权重；不提供则方块等大并在图上注明（不虚构权重） |
+| `scale` | 否 | 效应尺度 `or`/`rr`/`hr`/`md`/`smd`/`auto`（默认 auto）；or/rr/hr 自动用对数横轴、无效线=1 |
+| `ref` | 否 | 无效参考线值；不给则按 scale 推断（or/rr/hr=1，md/smd=0，auto 按数据推断并注明） |
+| `pooled` / `pooled_low` / `pooled_high` | 否 | 合并效应点估计与区间；不给则找名为"合并/总体/pooled/overall/total"的数据行 |
+| `log_scale` | 否 | 强制对数横轴；scale 为 or/rr/hr 时自动开启 |
+| `color_study` / `color_pooled` | 否 | 研究方块与合并菱形的颜色 |
+
+每行研究强制校验 `low <= effect <= high`；写反或点估计落在区间外会被剔除并记录进 audit，不静默画图。

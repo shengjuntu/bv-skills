@@ -1,22 +1,40 @@
 ---
 name: bvkit-oneclick-charts
-display_name: '数据图表一键出图'
-display_name_en: 'One-Click Data Charts'
-description: '把一份表格或一句话的作图意图变成一张带审计的静态图。当用户说"把这份数据画成趋势图/热图/网络图/分布图""这个数据该用什么图""出一张能核对口径的图""画图但别补零、别用双轴"时使用。数据格式支持 CSV/JSON/XLSX，一次可选 png/svg/pdf/wav/gif。不用于海报、插画、写实图片和纯装饰图。'
-description_zh: '给一份数据和一句"我想看什么"，直接出图并附审计旁注。类型按意图选（趋势、对比、关系、分布、占比、轨迹、切片、动画），不需要记章节号；双轴、补零、缺字体降级会被直接拦截。'
-description_en: 'Turns a table plus a plain-language chart intent into one audited static chart. Pick the type by intent (trend, comparison, relation, distribution, share, trajectory, slice, motion) with no chapter numbers. Dual axes, zero-filled gaps and silent font fallback are blocked.'
-version: '2.1.1'
+display_name: '数据可视化一键出图'
+display_name_en: 'One-Click Data Visualization'
+description: '把一份表格（Excel/XLSX/CSV/JSON）或一句作图需求，变成一张带审计的静态图。用户说"画个柱状图/条形图/饼图""画个折线图/趋势图""做个数据可视化""把这份数据画成热力图/散点图/网络图/词云/矩阵/桑基图/弦图/瀑布图/森林图""这个数据该用什么图""出一张能核对口径的图""画图但别补零、别用双轴""给报告或 PPT 配张图"时使用。输出 png/svg/pdf/wav/gif。不用于海报、插画、写实图片和纯装饰图。'
+description_zh: '把 Excel/CSV/JSON 数据表或一句话变成静态图：柱状图、饼图、折线趋势图、热力图、散点图、网络图、桑基图、弦图、瀑布图、森林图（meta 分析）、矩阵图、词云、小倍数等 23 种，PNG/SVG/PDF 任选。做图、做报表、给汇报配图都能直接跑。每张图附口径审计：柱状图强制 0 基线、饼图超 8 类合并「其他」、森林图校验置信区间上下限、补零与缺失会被标注拦下。适合数据分析、周报月报、PPT 与论文插图。'
+description_en: 'Turns an Excel/CSV table or a plain-language intent into an audited static chart, including bar, pie, line trend, heatmap, scatter, network, sankey, chord, waterfall, forest plot (meta-analysis), matrix, word cloud and small multiples. Exports PNG/SVG/PDF. Every chart ships with a provenance audit. Bars are pinned to a zero baseline, pies cap at 8 slices with an auto Other bucket, forest plots validate CI bounds, and zero-fills and missing cells are flagged. For data analysis, reports, slides and papers; not for posters or decorative art.'
+version: '2.5.0'
 author: 'shengjuntu'
 allowed-tools:
   - Bash
   - Read
   - Write
-examples_zh: ['把这份月度销量表画成带事件标注的趋势图', '把这张人员共现表画成网络图，把只出现一次的弱连接过滤掉', '把期望和实际的对照表画成矩阵，把空着的格子标出来']
-examples_en: ['Turn this monthly sales table into a trend chart with event markers', 'Draw this co-occurrence table as a network and filter one-off links', 'Render this expected-vs-actual table as a matrix and mark the empty cells']
+tags:
+  - 数据可视化
+  - 图表
+  - 柱状图
+  - 饼图
+  - 趋势图
+  - 热力图
+  - 散点图
+  - 网络图
+  - 桑基图
+  - 弦图
+  - 瀑布图
+  - 森林图
+  - meta分析
+  - 词云
+  - Excel
+  - CSV
+  - 数据分析
+examples_zh: ['把这个 Excel 表画成柱状图，从高到低排', '这份数据适合用什么图？先推荐再出图', '把这份月度销量画成趋势图，标上促销活动时间']
+examples_en: ['Turn this Excel table into a bar chart sorted high to low', 'What chart suits this data? Recommend first, then render it', 'Plot monthly sales as a trend and mark the promo dates']
 compatibility: 'python3.9+ 与 matplotlib、numpy；网络需 networkx，词云需 wordcloud；需系统 CJK 字体（缺失直接报 BV_FONT 中止）。'
 ---
 
-# 数据图表一键出图
+# 数据可视化一键出图
 
 ## 一句话
 
@@ -47,6 +65,8 @@ python3 scripts/cli.py selftest                 # 13 个内置样例 + 5 个反�
 
 | 你想看什么 | `kind` | 你需要有什么数据 |
 | --- | --- | --- |
+| 类别之间比高低 | `bar` | 一列类别 + 一列数值（可多列做分组柱） |
+| 各部分占多少 | `pie` | 一列类别 + 一列数值 |
 | 随时间的走势 | `trend` | 一列时间 + 一列数值（可再加一列事件文字） |
 | 两个类别的交叉计数 | `heatmap` | 两列分类（或已交叉计数的三列） |
 | 期望和实际差在哪 | `compare` | 期望一组关系 + 实际一组，或两列期望/实际值 |
@@ -54,6 +74,9 @@ python3 scripts/cli.py selftest                 # 13 个内置样例 + 5 个反�
 | 谁和谁一起出现 | `cooccurrence` | 实体成对出现，或共现计数 |
 | 按时间窗聚合的位置分布 | `window_heatmap` | 一列时间 + 一列位置/类别 |
 | 关系网络、谁连谁 | `network` | 两列节点（一行一条关系） |
+| 变化从哪来、被什么吃掉 | `waterfall` | 一列类别 + 一列增减值（可标期初/期末） |
+| 流量从哪来、到哪去 | `sankey` | 两列节点 + 一列权重（左进右出） |
+| 多方关系一眼看完 | `chord` | 两列节点 + 一列权重（与 network 同格式） |
 | 两期是否相似 | `similarity` | 两期相似度或两期指标 |
 | 分布与异常点 | `scatter` | 两列坐标，或两个可投影的数值 |
 | 分渠道/分类对比，缺口要看出来 | `facets` | 一列分类 + 一列时间 + 一列数值 |
@@ -66,6 +89,34 @@ python3 scripts/cli.py selftest                 # 13 个内置样例 + 5 个反�
 | 这图本身站不站得住 | `review` | 已有图或 spec（只出评审清单，不产图） |
 
 完整说明与所需数据可用 `python3 scripts/cli.py guide` 现场打印；某个类型的必做口径用 `python3 scripts/cli.py inspect trend`。
+
+### 按你平时的说法找（不懂术语也能对上）
+
+| 你可能会这么说 | 用哪个 `kind` |
+| --- | --- |
+| 柱状图、条形图、谁多谁少、排名、比高低 | `bar` |
+| 饼图、环形图、占比、构成、各占多少 | `pie` |
+| 折线图、趋势、走势、随时间变化、月活/营收曲线 | `trend` |
+| 图上标事件、标注某天发生了什么、涨跌原因 | `trend` + 事件列 |
+| 热力图、颜色深浅、哪块最密 | `heatmap` |
+| 日历热力图、按时段/小时分布 | `window_heatmap` |
+| 散点图、聚类、异常点、相关性 | `scatter` |
+| 关系图、谁连谁、网络、连线、共现 | `network` / `cooccurrence` |
+| 瀑布图、变化拆解、增长归因、营收拆解 | `waterfall` |
+| 森林图、meta 分析、效应量、置信区间、合并效应、OR/RR/HR | `forest` |
+| 桑基图、流量去向、钱去哪了、用户流向 | `sankey` |
+| 弦图、多方关系一圈、调用关系 | `chord` |
+| 词云、高频词、关键词 | `wordcloud` |
+| 矩阵、色块表、多指标一起看 | `matrix` |
+| 期望 vs 实际、差距在哪、哪里空着 | `compare` |
+| 路线、轨迹、从哪到哪、先后顺序 | `route` / `map` |
+| 分渠道对比、每个渠道一张小图 | `facets` |
+| 两期变化、改版前后、版本演进 | `similarity` |
+| 三维数据切开看 | `volume` |
+| 动图、过程怎么演变 | `animation` |
+| 这图画得站不站得住 | `review`（只出清单，不产图） |
+
+> `bar` 强制 0 基线、柱端标值；`pie` 最多 8 片，超出自动合并「其他」，零与负值不参与占比并单独记录。这两个类型不提供双轴与 3D——那是被审计拦掉的装饰。要海报、插画、写实图，请换其他技能。
 
 **每种类型都配了一份能跑的例子**：`references/ex_<kind>.json` + 同目录下它自己的 csv。按“我想看什么”索引在 `references/examples.md`，每行写明数据长什么样、图上该看到什么、换成自己的数据要改哪几行。
 
@@ -93,7 +144,8 @@ python3 scripts/cli.py selftest                 # 13 个内置样例 + 5 个反�
 
 - `data` 三选一：`{"path": "x.csv"}`、`{"path": "x.xlsx", "sheet": "S1"}`、`{"rows": [...]}`。
 - `data.path` 相对 spec 所在目录解析（先试 cwd），所以 spec 和 csv 放一起就能直接跑。
-- `out` 不要带扩展名；`formats` 决定导出 png/svg/pdf（17 可加 wav，19 可加 gif）。
+- `out` 不要带扩展名；相对路径按**当前工作目录**解析，运行时会打印绝对路径（audit 里也记 `output`）。
+- `formats` 只接受 png/svg/pdf/wav/gif（大小写不敏感，重复自动去重）；写错会直接报错，不会静默换成别的格式。
 - 退出码：0 成功；1 环境/参数错误；2 数据核验失败；3 评审拦截。`--force` 可越过 2/3，但审计留痕。
 - 要精确复刻某一章的方法时，把 `kind` 换成 `"chapter": "02"` 即可，两者等价（kind 只是一层更好懂的别名）。
 
@@ -146,6 +198,9 @@ python3 -m pip install matplotlib numpy
 python3 -m pip install networkx wordcloud     # 仅 network/cooccurrence 与 wordcloud 需要
 sudo apt-get install -y fonts-wqy-microhei    # 或把 ttc 放到 ~/.local/share/fonts/
 ```
+
+自测：`python3 scripts/cli.py selftest`（13 个样例 + 5 个反例，缺可选依赖只 SKIP 不 FAIL）；
+边界回归：`python3 tests/edge_cases.py`（空表、列名写错、时间格式、formats 大小写等 10 项）。
 
 无 sudo 时把字体文件放到 `~/.local/share/fonts/wqy-microhei.ttc` 即可；也可在 spec 里用 `font_path` 指定绝对路径。
 

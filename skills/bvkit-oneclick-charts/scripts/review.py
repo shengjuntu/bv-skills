@@ -17,9 +17,10 @@ def review_spec(spec, data_report=None):
         findings.append({"level": level, "rule": rule, "msg": msg})
 
     if not spec.get("out"):
-        add("error", "must_have_title", "缺少 out（产物路径）")
+        add("error", "must_have_out", "缺少 out（产物路径前缀）")
     if not (spec.get("title") or p.get("title")):
-        add("error", "must_have_title", "缺少标题：读者无法知道这张图回答什么问题")
+        add("warn", "must_have_title",
+            "缺少标题：将用输出文件名兜底，建议在 spec.title 写明这张图回答什么问题")
     if not (spec.get("note") or p.get("note")):
         add("warn", "must_state_data_nature", "未声明数据性质（示例/真实/模拟）")
 
@@ -90,6 +91,18 @@ def review_audit(audit, chapter):
         "time_ascending": ("time_ascending", True),
         "date_granularity_fits_span": ("granularity", lambda v: bool(v)),
         "no_interpolation": ("line_break_at_missing", True),
+        "bar_sorted_declared": ("sorted", lambda v: bool(v)),
+        "value_labels_present": ("value_labels", True),
+        "slices_sum_to_total": ("slices_sum_to_total", True),
+        "max_slices_declared": ("max_slices", lambda v: isinstance(v, int) and 2 <= v <= 12),
+        "percent_labels_present": ("percent_labels", True),
+        "nonpositive_dropped": ("nonpositive_dropped", True),
+        "flow_conserved": ("flow_conserved", True),
+        "parts_sum_balanced": ("balanced", True),
+        "ci_ordered": ("ci_ordered", True),
+        "ref_line_present": ("ref_line_present", True),
+        "pooled_declared": ("pooled_declared", True),
+        "effect_scale_declared": ("effect_scale", lambda v: bool(v)),
     }
     for rule in rules:
         key, expect = mapping.get(rule, (None, None))

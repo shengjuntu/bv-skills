@@ -43,10 +43,12 @@ def render_wordcloud(rows, p, spec, meta):
     try:
         from wordcloud import WordCloud
     except ImportError as e:
-        raise BVSpecError("wordcloud renderer needs the 'wordcloud' package: %s" % e)
-    wc_col, n_col = p.get("word"), p.get("count")
+        raise BVSpecError(
+            "wordcloud 类型需要 'wordcloud' 包（当前缺失：%s）。安装：pip install wordcloud" % e)
+    wc_col = p.get("word")
+    n_col = p.get("count") or p.get("weight")
     if not (wc_col and n_col):
-        raise BVSpecError("wordcloud needs params.word/count")
+        raise BVSpecError("wordcloud 需要 params.word 与 params.count（权重列，也可写 weight）")
     freq = {str(r[wc_col]): float(r[n_col]) for r in rows if isinstance(r.get(n_col), float)}
     top = sorted(freq.items(), key=lambda kv: -kv[1])[: int(p.get("top", 15))]
     total = sum(freq.values()) or 1

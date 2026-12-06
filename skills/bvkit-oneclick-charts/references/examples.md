@@ -1,6 +1,6 @@
 # 例子即说明书
 
-17 个图表类型各有一份可跑 spec，再加 1 份 `chapter` 写法示例。每份都自带数据文件，复制就行，不用先读参数表。
+23 个图表类型各有一份可跑 spec，再加 1 份 `chapter` 写法示例。每份都自带数据文件，复制就行，不用先读参数表。
 
 在 skill 根目录（含 `SKILL.md` 的那一层）执行：
 
@@ -13,6 +13,12 @@ python3 scripts/cli.py render --spec references/ex_trend.json  # 照抄一个改
 
 | 我想看什么 | 例子 | 数据文件 | 数据长什么样 | 图上该看到 |
 | --- | --- | --- | --- | --- |
+| 类别之间比高低 | `ex_bar.json` | `bar_channel.csv` | `渠道,成交额,备注` | 降序柱 + 柱端标值；「线下活动*」留空不补零，0 基线 |
+| 各部分占多少 | `ex_pie.json` | `pie_mix.csv` | `业务线,收入` | 环形 + 中心合计；末尾 3 类并入「其他」，占比之和 100% |
+| 变化从哪来到哪去 | `ex_waterfall.json` | `waterfall_revenue.csv` | `项目,变化` | 阶梯式增减；分项之和核对总变化，对不上明确标注 |
+| 多项研究的效应量/合并结果 | `ex_forest.json` | `forest_studies.csv` | `study,effect,low,high,weight` | 方块+CI 横线+无效线+合并菱形；区间写反会被剔除并记录 |
+| 流量从哪来到哪去 | `ex_sankey.json` | `sankey_flow.csv` | `来源,去向,金额` | 左进右出，带宽=流量；总量写在说明行 |
+| 多方关系一眼看完 | `ex_chord.json` | `chord_rel.csv` | `系统A,系统B,调用次数` | 弧长与线宽按比例；低于阈值的边并入「其他」 |
 | 随时间的走势 | `ex_trend.json` | `narrative.csv` | `ym,event,cat,v` | 折线从 0 起；事件按真实时间落在下方面板，不等间距 |
 | 两类别的交叉计数 | `ex_heatmap.json` | `heat_region.csv` | `region,channel,count` | 每格有数字；计数之和等于样本数 |
 | 期望和实际差在哪 | `ex_compare.json` | `cmp_team.csv` | `row,col,actual`（空格=空洞） | 双面板；空格被红框标出，不是白底凑数 |

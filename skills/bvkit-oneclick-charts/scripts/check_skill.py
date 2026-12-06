@@ -29,7 +29,7 @@ REQUIRED = [
     "version",
     "author",
 ]
-WHITELIST = {"SKILL.md", "references", "scripts", "templates", "assets"}
+WHITELIST = {"SKILL.md", "references", "scripts", "tests", "templates", "assets"}
 
 
 def read_frontmatter(path):

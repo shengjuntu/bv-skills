@@ -1,0 +1,13 @@
+{
+  "kind": "bar",
+  "out": "out/bar_channel",
+  "title": "各渠道成交额：搜索广告第一，但社群单客更值钱",
+  "note": "示例数据，单位万元；线下活动本季度未采集",
+  "data": {"path": "bar_channel.csv"},
+  "params": {
+    "x": "渠道",
+    "y": "成交额",
+    "sort": "desc",
+    "label_values": true
+  }
+}

@@ -43,8 +43,10 @@ def resolve_font(explicit=None):
             font_manager.fontManager.addfont(p)
             return p, font_manager.FontProperties(fname=p).get_name()
     raise BVFontError(
-        "no CJK font found; bvkit refuses to render (would produce tofu boxes). "
-        "install one (e.g. apt-get install fonts-wqy-microhei) or pass font=/path/to/font.ttc"
+        "找不到中文字体，已中止出图（避免画出方块）。三选一：\n"
+        "  1) Linux: apt-get install -y fonts-wqy-microhei\n"
+        "  2) macOS: 系统自带苹方通常可用，若报此错请装 Noto Sans CJK\n"
+        "  3) 任选平台: 在 spec 里加 \"font_path\": \"/绝对路径/字体.ttc\""
     )
 
 
@@ -125,16 +127,41 @@ def write_audit(audit, out_base, fmt="json"):
 
 
 # ---------------------------------------------------------------- export
+FORMAT_WHITELIST = ("png", "svg", "pdf", "wav", "gif")
+
+
+def normalize_formats(formats):
+    """规整 formats：小写、去点、去重；不在白名单直接报错，不静默出别的格式。"""
+    out = []
+    for f in (formats or ["png"]):
+        k = str(f).strip().lower().lstrip(".")
+        if not k:
+            continue
+        if k not in FORMAT_WHITELIST:
+            raise BVSpecError("不支持的 formats 项 %r；可选：%s" % (f, " / ".join(FORMAT_WHITELIST)))
+        if k not in out:
+            out.append(k)
+    return out or ["png"]
+
+
 def export(fig, out_path, formats=("png",)):
     """Save fig in requested formats. Returns list of written paths."""
     import matplotlib.pyplot as plt
-    base, ext = os.path.splitext(out_path)
-    if ext:
-        base = base if ext.lower() not in (".png", ".svg", ".pdf") else base
+    fmts = normalize_formats(list(formats))
+    root, ext = os.path.splitext(out_path)
+    base = root if ext.lower() in (".png", ".svg", ".pdf", ".wav", ".gif") else out_path
     written = []
-    for fmt in formats:
-        p = out_path if (fmt == "png" and out_path.lower().endswith(".png")) else base + "." + fmt
-        fig.savefig(p, bbox_inches="tight", facecolor="white", format=fmt)
-        written.append(p)
-    plt.close(fig)
+    try:
+        for fmt in fmts:
+            if fmt in ("wav", "gif"):
+                # 音频/动图由 multimodal / animation 渲染器自己写出，matplotlib 不能 savefig
+                p = base + "." + fmt
+                if os.path.exists(p):
+                    written.append(p)
+                continue
+            p = out_path if (fmt == "png" and out_path.lower().endswith(".png")) else base + "." + fmt
+            fig.savefig(p, bbox_inches="tight", facecolor="white", format=fmt)
+            written.append(p)
+    finally:
+        plt.close(fig)
     return written

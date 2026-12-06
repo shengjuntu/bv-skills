@@ -1,0 +1,13 @@
+{
+  "kind": "waterfall",
+  "out": "out/waterfall_revenue",
+  "title": "营收从 1200 到 1580：增长靠什么，又被什么吃掉",
+  "note": "示例数据，单位万元；期初/期末为合计项",
+  "data": {"path": "waterfall_revenue.csv"},
+  "params": {
+    "x": "项目",
+    "y": "变化",
+    "start_label": "期初营收",
+    "end_label": "期末营收"
+  }
+}

@@ -8,8 +8,8 @@ import wave
 
 import numpy as np
 
-from core import BVError, BVSpecError, color, new_audit
-from validate import parse_period
+from core import BVDataError, BVError, BVSpecError, color, new_audit
+from validate import coerce_number, parse_period
 
 SEED = 42
 
@@ -26,14 +26,29 @@ def render_timeseries(rows, p, spec, meta):
     _seed()
     xcol = p.get("x")
     if not xcol:
-        raise BVSpecError("timeseries needs params.x")
-    xs = [r.get(xcol) for r in rows]
-    if any(x is None for x in xs):
-        raise BVSpecError("x column %r has unparsed values" % xcol)
+        raise BVSpecError("timeseries 需要 params.x（时间列名）")
+    if not rows:
+        raise BVDataError("空表：没有任何数据行可画")
+    cols = list(rows[0].keys())
+    if xcol not in cols:
+        raise BVSpecError("x 列 %r 不存在；可用列：%s" % (xcol, ", ".join(cols)))
+    xs = []
+    for r in rows:
+        v = r.get(xcol)
+        xv = float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else parse_period(v)
+        if xv is None:
+            raise BVSpecError(
+                "x 列 %r 的值 %r 无法解析成时间。若形如 2024-01，请保持该写法并在 spec 里声明 "
+                "\"date_format\": \"ym\"、\"date_columns\": [\"%s\"]；也支持 2024.1 / 202401 / 2024" %
+                (xcol, v, xcol))
+        xs.append(float(xv))
     series = p.get("series")
     if not series:
-        series = [{"name": c, "y": c} for c in rows[0].keys()
+        series = [{"name": c, "y": c} for c in cols
                   if c != xcol and isinstance(rows[0].get(c), float)]
+    for s in series:
+        if s.get("y") not in cols:
+            raise BVSpecError("series 的 y 列 %r 不存在；可用列：%s" % (s.get("y"), ", ".join(cols)))
     fig, axes = plt.subplots(2 if p.get("events") else 1, 1,
                              figsize=(11.6 if p.get("events") else 9.2, 7.0 if p.get("events") else 4.6),
                              squeeze=False, sharex=True,
@@ -42,12 +57,16 @@ def render_timeseries(rows, p, spec, meta):
     checks = {"zero_baseline": bool(p.get("zero_baseline", True)), "dual_axis": False,
               "deterministic": True, "missing_marks": False,
               "time_ascending": all(xs[i] < xs[i + 1] for i in range(len(xs) - 1)),
-              "granularity": "%d 点 / %.2f 年" % (len(xs), max(xs) - min(xs))}
+              "granularity": "%d 点 / %.2f 年" % (len(xs), (max(xs) - min(xs)) if len(xs) > 1 else 0.0)}
     for i, s in enumerate(series):
-        ys = [r.get(s["y"]) for r in rows]
+        ys = [coerce_number(r.get(s["y"])) for r in rows]
+        if all(v is None for v in ys):
+            raise BVSpecError("series 的 y 列 %r 全为空或非数值" % s.get("y"))
         ax1.plot(xs, ys, color=color(i), lw=2.2, marker="o", ms=4, label=s.get("name") or s["y"])
         if p.get("label_points", True):
             for xx, yy in [(xs[0], ys[0]), (xs[-1], ys[-1])]:
+                if yy is None:
+                    continue
                 ax1.annotate("%.0f" % yy if abs(yy) >= 1 else "%.2f" % yy, (xx, yy),
                              textcoords="offset points", xytext=(0, 8), ha="center", fontsize=8)
     if checks["zero_baseline"]:
@@ -197,12 +216,20 @@ def _axis_label(s):
 
 # ---------------------------------------------------------------- network
 def render_network(rows, p, spec, meta):
-    import networkx as nx
+    try:
+        import networkx as nx
+    except ImportError as e:
+        raise BVSpecError(
+            "network / cooccurrence 类型需要 'networkx' 包（当前缺失：%s）。安装：pip install networkx" % e)
     import matplotlib.pyplot as plt
     _seed()
     s, t, w = p.get("source"), p.get("target"), p.get("weight")
     if not (s and t):
-        raise BVSpecError("network needs params.source/target")
+        raise BVSpecError("network 需要 params.source 与 params.target（两列节点名）")
+    cols = list(rows[0].keys()) if rows else []
+    for c in (s, t):
+        if c not in cols:
+            raise BVSpecError("network 的节点列 %r 不存在；可用列：%s" % (c, ", ".join(cols)))
     G = nx.Graph()
     for r in rows:
         a, b = str(r[s]), str(r[t])
