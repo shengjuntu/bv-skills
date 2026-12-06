@@ -1,0 +1,12 @@
+{
+  "kind": "sankey",
+  "out": "out/sankey_journey",
+  "title": "哪些获客渠道带来的用户最终付费？",
+  "note": "示例数据。每条色带追踪同一组用户在各阶段的去向。",
+  "data": {"path": "sankey_journey.csv"},
+  "params": {
+    "stages": ["获客渠道", "注册状态", "试用状态", "付费结果"],
+    "weight": "人数",
+    "unit": "人"
+  }
+}

@@ -1,6 +1,6 @@
 {
   "name": "bv-skills",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "date": "2026-12-06",
   "lang": "zh-CN",
   "derived_from": "beautiful-visualization-skills-v1.0.0",
@@ -39,7 +39,7 @@
   },
   "market": {
     "platform": "workbuddy",
-    "upload_zip": "bvkit-oneclick-charts-2.5.0.zip (root = SKILL.md, references/, scripts/, tests/)",
+    "upload_zip": "bvkit-oneclick-charts-2.6.0.zip (root = SKILL.md, references/, scripts/, tests/)",
     "required_fields": [
       "name",
       "display_name",
@@ -167,9 +167,20 @@
           "修复森林图显式列名写错时静默回退到同名列的问题，改为报可用列"
         ],
         "unchanged": "name 保持 bvkit-oneclick-charts，沿用同一资产 ID"
+      },
+      {
+        "version": "2.6.0",
+        "display_name": "数据可视化一键出图",
+        "date": "2026-12-06",
+        "status": "仓库实现",
+        "changes": [
+          "在 sankey 渲染器中支持多阶段路径、逐条计数和加权汇总",
+          "审计包含节点、相邻转移和完整路径的汇总与守恒结果",
+          "新增 ex_sankey_stages.json 与 sankey_journey.csv"
+        ]
       }
     ],
-    "current": "v2.3.0 已发布；v2.5.0 待提交（含 v2.4.0 瀑布图与 v2.5.0 森林图）",
+    "current": "仓库版本 v2.6.0，新增多阶段桑基图。市场发布状态请以 WorkBuddy 为准。",
     "note": "市场最新已发布版本为 v2.3.0。v2.4.0 已打包但上传卡在登录验证；v2.5.0 已包含 v2.4.0 全部内容并新增森林图，下次可直接更新到 v2.5.0。"
   },
   "kind_map": {

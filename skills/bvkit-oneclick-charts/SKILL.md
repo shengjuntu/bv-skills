@@ -2,10 +2,10 @@
 name: bvkit-oneclick-charts
 display_name: '数据可视化一键出图'
 display_name_en: 'One-Click Data Visualization'
-description: '把一份表格（Excel/XLSX/CSV/JSON）或一句作图需求，变成一张带审计的静态图。用户说"画个柱状图/条形图/饼图""画个折线图/趋势图""做个数据可视化""把这份数据画成热力图/散点图/网络图/词云/矩阵/桑基图/弦图/瀑布图/森林图""这个数据该用什么图""出一张能核对口径的图""画图但别补零、别用双轴""给报告或 PPT 配张图"时使用。输出 png/svg/pdf/wav/gif。不用于海报、插画、写实图片和纯装饰图。'
-description_zh: '把 Excel/CSV/JSON 数据表或一句话变成静态图：柱状图、饼图、折线趋势图、热力图、散点图、网络图、桑基图、弦图、瀑布图、森林图（meta 分析）、矩阵图、词云、小倍数等 23 种，PNG/SVG/PDF 任选。做图、做报表、给汇报配图都能直接跑。每张图附口径审计：柱状图强制 0 基线、饼图超 8 类合并「其他」、森林图校验置信区间上下限、补零与缺失会被标注拦下。适合数据分析、周报月报、PPT 与论文插图。'
-description_en: 'Turns an Excel/CSV table or a plain-language intent into an audited static chart, including bar, pie, line trend, heatmap, scatter, network, sankey, chord, waterfall, forest plot (meta-analysis), matrix, word cloud and small multiples. Exports PNG/SVG/PDF. Every chart ships with a provenance audit. Bars are pinned to a zero baseline, pies cap at 8 slices with an auto Other bucket, forest plots validate CI bounds, and zero-fills and missing cells are flagged. For data analysis, reports, slides and papers; not for posters or decorative art.'
-version: '2.5.0'
+description: '把一份表格（Excel/XLSX/CSV/JSON）或一句作图需求，变成一张带审计的静态图。用户说"画个柱状图/条形图/饼图""画个折线图/趋势图""做个数据可视化""把这份数据画成热力图/散点图/网络图/词云/矩阵/多阶段桑基图/弦图/瀑布图/森林图""这个数据该用什么图""出一张能核对口径的图""画图但别补零、别用双轴""给报告或 PPT 配张图"时使用。输出 png/svg/pdf/wav/gif。不用于海报、插画、写实图片和纯装饰图。'
+description_zh: '把 Excel/CSV/JSON 数据表或一句话变成静态图：柱状图、饼图、折线趋势图、热力图、散点图、网络图、桑基图（含多阶段）、弦图、瀑布图、森林图（meta 分析）、矩阵图、词云、小倍数等 23 种，PNG/SVG/PDF 任选。做图、做报表、给汇报配图都能直接跑。每张图附口径审计：柱状图强制 0 基线、饼图超 8 类合并「其他」、森林图校验置信区间上下限、补零与缺失会被标注拦下。适合数据分析、周报月报、PPT 与论文插图。'
+description_en: 'Turns an Excel/CSV table or a plain-language intent into an audited static chart, including bar, pie, line trend, heatmap, scatter, network, multi-stage Sankey, chord, waterfall, forest plot (meta-analysis), matrix, word cloud and small multiples. Exports PNG/SVG/PDF. Every chart ships with a provenance audit. Bars are pinned to a zero baseline, pies cap at 8 slices with an auto Other bucket, forest plots validate CI bounds, and zero-fills and missing cells are flagged. For data analysis, reports, slides and papers; not for posters or decorative art.'
+version: '2.6.0'
 author: 'shengjuntu'
 allowed-tools:
   - Bash
@@ -29,9 +29,9 @@ tags:
   - Excel
   - CSV
   - 数据分析
-examples_zh: ['把这个 Excel 表画成柱状图，从高到低排', '这份数据适合用什么图？先推荐再出图', '把这份月度销量画成趋势图，标上促销活动时间']
-examples_en: ['Turn this Excel table into a bar chart sorted high to low', 'What chart suits this data? Recommend first, then render it', 'Plot monthly sales as a trend and mark the promo dates']
-compatibility: 'python3.9+ 与 matplotlib、numpy；网络需 networkx，词云需 wordcloud；需系统 CJK 字体（缺失直接报 BV_FONT 中止）。'
+examples_zh: ['把这个 Excel 表画成柱状图，从高到低排', '这份数据适合用什么图？先推荐再出图', '用这份表画出用户从获客、注册、试用到付费的多阶段桑基图']
+examples_en: ['Turn this Excel table into a bar chart sorted high to low', 'What chart suits this data? Recommend first, then render it', 'Draw the acquisition-to-payment journey as a multi-stage Sankey']
+compatibility: 'python3.9+ 与 matplotlib、numpy；网络需 networkx，词云需 wordcloud，读取 XLSX 需 pandas 与 openpyxl；需系统 CJK 字体（缺失直接报 BV_FONT 中止）。'
 ---
 
 # 数据可视化一键出图
@@ -75,7 +75,7 @@ python3 scripts/cli.py selftest                 # 13 个内置样例 + 5 个反�
 | 按时间窗聚合的位置分布 | `window_heatmap` | 一列时间 + 一列位置/类别 |
 | 关系网络、谁连谁 | `network` | 两列节点（一行一条关系） |
 | 变化从哪来、被什么吃掉 | `waterfall` | 一列类别 + 一列增减值（可标期初/期末） |
-| 流量从哪来、到哪去 | `sankey` | 两列节点 + 一列权重（左进右出） |
+| 流量从哪来、经过哪些阶段 | `sankey` | 两列节点加权重，或按顺序排列的阶段列加可选权重 |
 | 多方关系一眼看完 | `chord` | 两列节点 + 一列权重（与 network 同格式） |
 | 两期是否相似 | `similarity` | 两期相似度或两期指标 |
 | 分布与异常点 | `scatter` | 两列坐标，或两个可投影的数值 |
@@ -104,7 +104,7 @@ python3 scripts/cli.py selftest                 # 13 个内置样例 + 5 个反�
 | 关系图、谁连谁、网络、连线、共现 | `network` / `cooccurrence` |
 | 瀑布图、变化拆解、增长归因、营收拆解 | `waterfall` |
 | 森林图、meta 分析、效应量、置信区间、合并效应、OR/RR/HR | `forest` |
-| 桑基图、流量去向、钱去哪了、用户流向 | `sankey` |
+| 桑基图、用户路径、注册到付费、阶段流失 | `sankey`，多阶段用 `params.stages` |
 | 弦图、多方关系一圈、调用关系 | `chord` |
 | 词云、高频词、关键词 | `wordcloud` |
 | 矩阵、色块表、多指标一起看 | `matrix` |
@@ -119,6 +119,16 @@ python3 scripts/cli.py selftest                 # 13 个内置样例 + 5 个反�
 > `bar` 强制 0 基线、柱端标值；`pie` 最多 8 片，超出自动合并「其他」，零与负值不参与占比并单独记录。这两个类型不提供双轴与 3D——那是被审计拦掉的装饰。要海报、插画、写实图，请换其他技能。
 
 **每种类型都配了一份能跑的例子**：`references/ex_<kind>.json` + 同目录下它自己的 csv。按“我想看什么”索引在 `references/examples.md`，每行写明数据长什么样、图上该看到什么、换成自己的数据要改哪几行。
+
+## 多阶段桑基图
+
+每行放一个对象的完整路径，或一组拥有相同路径的对象。按阶段顺序填 `params.stages`。
+逐条记录可省略权重列，按行计数。汇总表用 `params.weight` 指定真实数量。
+空值会显示为「缺失」。已知对象未进入下一阶段时，请在表中写明「未进入」等实际状态。
+各阶段若只有独立汇总，先取得同一批对象的路径明细，因为独立汇总无法确定跨阶段去向。
+
+直接运行 `python3 scripts/cli.py render --spec references/ex_sankey_stages.json --strict`。
+JSON 审计包含各阶段、相邻转移和完整路径的汇总。
 
 ## spec 格式
 

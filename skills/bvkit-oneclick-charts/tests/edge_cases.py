@@ -179,6 +179,51 @@ def main():
                   and "flow_conserved" in audit.get("rule_review", {}).get("satisfied", []))
             check("%s 已有「其他」时仍保留权重与来源对账" % kind, ok, out)
 
+        stages = ["渠道", "注册", "试用", "付费"]
+        journey = {
+            "kind": "sankey", "out": "o_journey", "title": "用户路径", "note": "示例",
+            "params": {"stages": stages, "weight": "人数"},
+            "data": {"rows": [
+                dict(zip(stages, ["搜索", "已注册", "已试用", "已付费"]), 人数=6),
+                dict(zip(stages, ["搜索", "已注册", "已试用", "已付费"]), 人数=4),
+                dict(zip(stages, ["推荐", "已注册", "已试用", "未付费"]), 人数=5),
+                dict(zip(stages, ["搜索", "未注册", "未进入", "未付费"]), 人数=0),
+            ]},
+        }
+        code, out = run(tmp, journey, "--strict")
+        audit = json.load(open(os.path.join(tmp, "o_journey.audit.json"))) if code == 0 else {}
+        check("多阶段桑基图保留完整路径，重复路径加总且各段守恒",
+              code == 0 and audit["checks"]["flow_conserved"]
+              and [stage["total"] for stage in audit["stages"]] == [15] * 4
+              and [edge["total"] for edge in audit["transitions"]] == [15] * 3
+              and audit["paths"] == [
+                  {"categories": ["推荐", "已注册", "已试用", "未付费"], "weight": 5},
+                  {"categories": ["搜索", "已注册", "已试用", "已付费"], "weight": 10},
+              ]
+              and audit["checks"]["zero_rows"] == 1, out)
+
+        count_rows = dict(journey, out="o_journey_count", params={"stages": stages},
+                          data={"rows": [
+                              dict(zip(stages, ["搜索", "", "未进入", "（缺失）"])),
+                              dict(zip(stages, ["搜索", None, "未进入", None])),
+                              {"渠道": "搜索", "试用": "未进入"},
+                          ]})
+        code, out = run(tmp, count_rows, "--strict")
+        audit = json.load(open(os.path.join(tmp, "o_journey_count.audit.json"))) if code == 0 else {}
+        check("多阶段桑基图按行计数，整阶段空值和同名类别各自保留",
+              code == 0 and audit["checks"]["total"] == 3
+              and audit["stages"][1]["nodes"] == [{"category": None, "weight": 3.0}]
+              and audit["stages"][3]["nodes"] == [
+                  {"category": "（缺失）", "weight": 1.0}, {"category": None, "weight": 2.0},
+              ], out)
+
+        bad_rows = [dict(journey["data"]["rows"][0], 人数=-1)]
+        code, out = run(tmp, dict(journey, data={"rows": bad_rows}))
+        check("多阶段桑基图拒绝负权重并指出数据行",
+              code != 0 and "数据第 1 行" in out and "非负有限数" in out, out)
+        code, out = run(tmp, dict(journey, params={"stages": ["渠道", "渠道"]}))
+        check("多阶段桑基图拒绝重复阶段", code != 0 and "互不重复" in out, out)
+
         # 17. chord：出图，负权重剔除
         spec = {"kind": "chord", "out": "o_ch", "title": "t", "note": "示例",
                 "data": {"path": "sk.csv"},

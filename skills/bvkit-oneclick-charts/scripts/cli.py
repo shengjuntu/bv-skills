@@ -172,7 +172,7 @@ def cmd_render(args):
     raw_rows = rows
     report = None
     if renderer not in ("geo", "volume", "multimodal", "animation") and rows:
-        report, prepared = validate(rows, spec=spec, meta=meta)
+        report, prepared = validate(rows, spec=dict(spec, chapter=chapter), meta=meta)
         rows = prepared
         errs = [i for i in report["issues"] if i["level"] == "error"]
         if errs and not args.force:

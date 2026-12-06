@@ -10,6 +10,7 @@
 import csv
 import io
 import json
+import math
 import os
 import re
 
@@ -144,6 +145,12 @@ def is_missing(v):
     return v is None or (isinstance(v, str) and (v.strip() == "" or DEFECT_PAT.search(v)))
 
 
+def is_blank_stage(value):
+    """Only empty cells become missing nodes; named states remain valid categories."""
+    return (value is None or (isinstance(value, str) and not value.strip())
+            or (isinstance(value, float) and math.isnan(value)))
+
+
 def profile_column(name, values, date_format=None):
     """Infer type and issues for one column."""
     issues, kind = [], "text"
@@ -183,12 +190,26 @@ def validate(rows, spec=None, meta=None):
     cols = list(rows[0].keys())
     date_cols = spec.get("date_columns") or []
     date_format = spec.get("date_format")
+    params = spec.get("params") or {}
+    stages = params.get("stages")
+    stage_cols = set()
+    if str(spec.get("chapter")) == "23" and isinstance(stages, list):
+        stage_cols = {stage for stage in stages if isinstance(stage, str)}
+        extra_cols = [params.get("weight", params.get("value")), *date_cols,
+                      *(spec.get("primary_key") or []), *(b["col"] for b in spec.get("bounds") or [])]
+        used_cols = stage_cols.union(col for col in extra_cols if isinstance(col, str))
+        cols = list(dict.fromkeys(c for row in rows for c in row if c in used_cols))
     profiles, issues, prepared = [], [], [dict(r) for r in rows]
 
     for c in cols:
         vals = [r.get(c) for r in rows]
         fmt = date_format if c in date_cols else None
-        prof = profile_column(c, vals, fmt)
+        if c in stage_cols:
+            missing = sum(is_blank_stage(value) for value in vals)
+            prof = {"name": c, "kind": "category", "issues": [],
+                    "n": len(vals) - missing, "missing": missing}
+        else:
+            prof = profile_column(c, vals, fmt)
         profiles.append(prof)
         issues.extend([dict(col=c, **i) for i in prof["issues"]])
         if prof["kind"] in ("period_ym", "number"):

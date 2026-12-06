@@ -5,14 +5,16 @@
 必须合并或过滤并记账、不提供 3D 与双轴。
 """
 import math
+from collections import defaultdict
+from textwrap import wrap
 
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.patches import PathPatch
 from matplotlib.path import Path
 
-from core import BVDataError, BVSpecError, color, new_audit
-from validate import coerce_number
+from core import BVDataError, BVSpecError, PALETTE, color, new_audit
+from validate import coerce_number, is_blank_stage
 
 TWO_PI = 2 * np.pi
 
@@ -20,7 +22,10 @@ TWO_PI = 2 * np.pi
 def _need_cols(rows, cols, kind):
     if not rows:
         raise BVDataError("%s 没有可画的数据行" % kind)
-    have = list(rows[0].keys())
+    _check_cols(rows[0], cols, kind)
+
+
+def _check_cols(have, cols, kind):
     for c in cols:
         if c not in have:
             raise BVSpecError("%s 的列 %r 不存在；可用列：%s" % (kind, c, ", ".join(map(str, have))))
@@ -115,8 +120,184 @@ def _flow_balance(input_edges, plotted_edges):
     }
 
 
+def _add_ribbon(ax, x0, x1, top_left, top_right, height, facecolor, alpha):
+    mid = (x0 + x1) / 2
+    bottom_left = top_left - height
+    bottom_right = top_right - height
+    verts = [(x0, top_left), (mid, top_left), (mid, top_right), (x1, top_right),
+             (x1, bottom_right), (mid, bottom_right), (mid, bottom_left),
+             (x0, bottom_left), (x0, top_left)]
+    codes = [Path.MOVETO, Path.CURVE4, Path.CURVE4, Path.CURVE4,
+             Path.LINETO, Path.CURVE4, Path.CURVE4, Path.CURVE4, Path.CLOSEPOLY]
+    ax.add_patch(PathPatch(Path(verts, codes), facecolor=facecolor,
+                           alpha=alpha, edgecolor="white", lw=0.4, zorder=1))
+
+
+def _path_weights(rows, stages, weight_column):
+    grouped = defaultdict(list)
+    zero_rows = []
+    for row_number, row in enumerate(rows, start=1):
+        weight = 1.0
+        if weight_column is not None:
+            raw_weight = row.get(weight_column)
+            try:
+                weight = float(raw_weight) if not isinstance(raw_weight, bool) else math.nan
+            except (ValueError, TypeError, OverflowError):
+                weight = math.nan
+            if not math.isfinite(weight) or weight < 0:
+                raise BVDataError("数据第 %d 行：权重列「%s」须为非负有限数"
+                                  % (row_number, weight_column))
+        if weight == 0:
+            zero_rows.append(row_number)
+            continue
+        path = tuple(None if is_blank_stage(row.get(stage)) else _cat(row[stage])
+                     for stage in stages)
+        grouped[path].append(weight)
+    if not grouped:
+        raise BVDataError("多阶段桑基图没有正权重路径")
+    try:
+        weights = {path: math.fsum(values) for path, values in grouped.items()}
+        total = math.fsum(weights.values())
+    except OverflowError as exc:
+        raise BVDataError("多阶段桑基图权重合计超出数值范围") from exc
+    return weights, total, zero_rows
+
+
+def _stage_nodes(paths, weights, index):
+    groups = defaultdict(list)
+    for path in paths:
+        groups[path[index]].append(path)
+    totals = {label: math.fsum(weights[path] for path in members)
+              for label, members in groups.items()}
+    return sorted(groups, key=lambda label: (label is None, -totals[label], label or "")), groups, totals
+
+
+def _staged_sankey(rows, p, spec, meta):
+    stages = p["stages"]
+    if (not isinstance(stages, list) or len(stages) < 2
+            or any(not isinstance(stage, str) or not stage.strip() for stage in stages)
+            or len(set(stages)) != len(stages)):
+        raise BVSpecError("params.stages 须为按顺序排列的至少两个互不重复的列名")
+    if any(p.get(key) is not None for key in ("source", "target")):
+        raise BVSpecError("多阶段桑基图用 stages 指定列，请移除 source 和 target")
+    if p.get("threshold") is not None and coerce_number(p["threshold"]) != 0:
+        raise BVSpecError("多阶段桑基图保留完整路径，threshold 只接受 0")
+    weight_column = p.get("weight", p.get("value"))
+    if weight_column is not None and (
+            not isinstance(weight_column, str) or not weight_column.strip() or weight_column in stages):
+        raise BVSpecError("params.weight 须为独立的数值列名")
+    columns = dict.fromkeys(key for row in rows for key in row)
+    _check_cols(columns, stages + ([weight_column] if weight_column else []), "sankey")
+    weights, total, zero_rows = _path_weights(rows, stages, weight_column)
+    paths = sorted(weights, key=lambda path: tuple((label is None, label or "") for label in path))
+    layout = [_stage_nodes(paths, weights, i) for i in range(len(stages))]
+    origin_colors = {label: color(i) for i, label in enumerate(layout[0][0])}
+    ranks = [{label: i for i, label in enumerate(ordered)} for ordered, _, _ in layout]
+    path_order = {path: tuple(rank[label] for rank, label in zip(ranks, path)) for path in paths}
+
+    missing_label = "（缺失）"
+    occupied = {label for ordered, _, _ in layout for label in ordered}
+    while missing_label in occupied:
+        missing_label = "（" + missing_label + "）"
+    max_nodes = max(len(ordered) for ordered, _, _ in layout)
+    gap = min(0.08, 0.50 / max_nodes)
+    flow_height = 1 - gap * (max_nodes - 1)
+    node_width = 0.054
+    fig, ax = plt.subplots(figsize=(3.05 * len(stages) + 1.2, max(5.0, 0.63 * max_nodes + 2.25)))
+    fig.subplots_adjust(left=0.035, right=0.97, top=0.78, bottom=0.09)
+    ax.set(xlim=(-0.08, len(stages) - 0.27), ylim=(-0.015, 1.07))
+    ax.axis("off")
+
+    # 同一条路径在中间节点共享进出位置，便于跨过节点继续追踪。
+    slots, stage_audit, missing = [], [], []
+    for index, (ordered, groups, totals) in enumerate(layout):
+        top = (1 + flow_height + gap * (len(ordered) - 1)) / 2
+        stage_slots = {}
+        for label in ordered:
+            height = totals[label] / total * flow_height
+            y = top
+            for path in sorted(groups[label], key=path_order.__getitem__):
+                stage_slots[path] = y
+                y -= weights[path] / total * flow_height
+            fill = origin_colors[label] if index == 0 else "#344556"
+            if label is None:
+                fill = "#777777"
+                missing.append("%s 存在未记录状态，权重 %s" % (stages[index], _fmt(totals[label])))
+            ax.add_patch(plt.Rectangle((index - node_width / 2, top - height), node_width, height,
+                                       facecolor=fill, edgecolor="none", zorder=2))
+            name = missing_label if label is None else label
+            label_text = "\n".join(wrap("%s  %s" % (name, _fmt(totals[label])), width=18))
+            ax.text(index + node_width / 2 + 0.023, top - height / 2, label_text,
+                    va="center", fontsize=9, color="#24323d", zorder=3,
+                    bbox={"facecolor": "white", "edgecolor": "none", "alpha": 0.91, "pad": 1.3})
+            top -= height + gap
+        ax.text(index, 1.07, stages[index], ha="left", va="bottom",
+                fontsize=11, color="#24323d", fontweight="bold")
+        slots.append(stage_slots)
+        stage_audit.append({
+            "column": stages[index],
+            "total": math.fsum(totals.values()),
+            "nodes": [{"category": label, "weight": totals[label]} for label in ordered],
+        })
+
+    transitions = []
+    node_balances = []
+    for index, (left, right) in enumerate(zip(slots, slots[1:])):
+        edge_weights = defaultdict(list)
+        outgoing, incoming = defaultdict(list), defaultdict(list)
+        for path, top_left in left.items():
+            weight = weights[path]
+            _add_ribbon(ax, index + node_width / 2, index + 1 - node_width / 2,
+                        top_left, right[path], weight / total * flow_height,
+                        origin_colors[path[0]], 0.46)
+            edge_weights[(path[index], path[index + 1])].append(weight)
+        edges = [{"source": source, "target": target, "weight": math.fsum(values)}
+                 for (source, target), values in edge_weights.items()]
+        for edge in edges:
+            outgoing[edge["source"]].append(edge["weight"])
+            incoming[edge["target"]].append(edge["weight"])
+        for observed, expected in ((outgoing, layout[index][2]), (incoming, layout[index + 1][2])):
+            node_balances.append(observed.keys() == expected.keys() and all(
+                math.isclose(math.fsum(observed[label]), weight, rel_tol=1e-12)
+                for label, weight in expected.items()))
+        transitions.append({
+            "source_column": stages[index],
+            "target_column": stages[index + 1],
+            "total": math.fsum(edge["weight"] for edge in edges),
+            "edges": edges,
+        })
+    flow_conserved = all(node_balances) and all(
+        math.isclose(item["total"], total, rel_tol=1e-12) for item in stage_audit + transitions)
+
+    unit = p.get("unit") or ("条" if weight_column is None else "")
+    text = "总流量 %s%s  ·  %d 个阶段  ·  路径按起始类别着色" % (_fmt(total), unit, len(stages))
+    fig.text(0.036, 0.95, p.get("title") or "多阶段桑基图",
+             va="top", fontsize=17, color="#192935", fontweight="bold")
+    fig.text(0.036, 0.894, text, va="top", fontsize=10, color="#586674")
+    if p.get("note"):
+        fig.text(0.036, 0.028, p["note"], va="bottom", fontsize=8, color="#586674")
+    limits = ["每行记录一条按列排列的完整路径；空值显示为缺失，不推断流失"]
+    if len(origin_colors) > len(PALETTE):
+        limits.append("起始类别超过色板容量，部分路径颜色重复")
+    audit = new_audit(
+        chapter=spec.get("chapter"), renderer="sankey", n_records=len(rows),
+        data_source=(meta or {}).get("path") or "inline",
+        checks={"flow_conserved": flow_conserved, "threshold_set": True,
+                "input_total": total, "total": total,
+                "stage_count": len(stages), "path_count": len(paths), "zero_rows": len(zero_rows)},
+        params={"stages": stages, "weight": weight_column, "unit": unit, "threshold": 0},
+        stages=stage_audit, transitions=transitions,
+        paths=[{"categories": list(path), "weight": weights[path]} for path in paths],
+        missing=missing, dropped=["权重为 0 的数据行：%s" % zero_rows] if zero_rows else [],
+        limits=limits,
+    )
+    return fig, audit
+
+
 # ---------------------------------------------------------------- sankey
 def render_sankey(rows, p, spec, meta):
+    if "stages" in p:
+        return _staged_sankey(rows, p, spec, meta)
     scol, tcol = p.get("source"), p.get("target")
     wcol = p.get("weight") or p.get("value")
     if not (scol and tcol and wcol):
@@ -148,25 +329,22 @@ def render_sankey(rows, p, spec, meta):
     unit = (H - GAP * (n_rows - 1)) / total
 
     def stack(order, side):
-        """side='src' 用流出聚合。返回 {node: (y_top, y_bottom)} 与每节点上累计游标。"""
+        """返回各节点的上下边界。"""
         pos, y = {}, H
-        out = {}
         for nd in order:
             v = src_out[nd] if side == "src" else tgt_in[nd]
             h = v * unit
             pos[nd] = (y, y - h)
-            out[nd] = y - h
             y = y - h - GAP
-        return pos, out
+        return pos
 
-    spos, scur = stack(srcs, "src")
-    tpos, tcur = stack(tgts, "tgt")
+    spos = stack(srcs, "src")
+    tpos = stack(tgts, "tgt")
 
     # 每个源节点内按目标顺序分配子区间，目标同理按源顺序，减少交叉
-    by_src, by_tgt = {}, {}
+    by_src = {}
     for (s, t) in edges:
         by_src.setdefault(s, []).append((t, edges[(s, t)]))
-        by_tgt.setdefault(t, []).append((s, edges[(s, t)]))
 
     fig, ax = plt.subplots(figsize=(10.0, 6.6))
     ax.set_xlim(0, 1)
@@ -187,26 +365,16 @@ def render_sankey(rows, p, spec, meta):
         ax.text(X1 + seg_w + 0.012, (y0 + y1) / 2, "%s  %s" % (nd, _fmt(tgt_in[nd])),
                 ha="left", va="center", fontsize=8.5, color="#333333")
 
-    for s in srcs:
-        flows = sorted(by_src.get(s, []), key=lambda st: tgts.index(st[0]) if st[0] in tgts else 99)
-        cur = spos[s][1]
+    target_order = {target: i for i, target in enumerate(tgts)}
+    tcur = {target: tpos[target][0] for target in tgts}
+    for i, s in enumerate(srcs):
+        flows = sorted(by_src[s], key=lambda flow: target_order[flow[0]])
+        cur = spos[s][0]
         for t, w in flows:
             h = w * unit
-            y0a, y0b = cur, cur - h
-            cur = y0b
-            if t in tcur:
-                y1a, y1b = tcur[t], tcur[t] - h
-                tcur[t] = y1b
-            else:
-                continue
-            xm = (X0 + X1) / 2
-            ci = srcs.index(s)
-            verts = [(X0, y0a), (xm, y0a), (xm, y1a), (X1, y1a),
-                     (X1, y1b), (xm, y1b), (xm, y0b), (X0, y0b), (X0, y0a)]
-            codes = [Path.MOVETO, Path.CURVE4, Path.CURVE4, Path.CURVE4,
-                     Path.LINETO, Path.CURVE4, Path.CURVE4, Path.CURVE4, Path.CLOSEPOLY]
-            ax.add_patch(PathPatch(Path(verts, codes), facecolor=color(ci),
-                                   alpha=0.32, edgecolor="white", lw=0.4, zorder=1))
+            _add_ribbon(ax, X0, X1, cur, tcur[t], h, color(i), 0.32)
+            cur -= h
+            tcur[t] -= h
 
     title = p.get("title") or "流量去向"
     fig.suptitle(title, x=0.012, ha="left", fontsize=11.5)
@@ -233,7 +401,7 @@ def render_sankey(rows, p, spec, meta):
         dropped=["%s→%s（%s）低于阈值并入「%s」" % (s, t, _fmt(w), other) for s, t, w in dropped],
         missing=["%s→%s 权重 %s（≤0），不参与流量编码" % (s, t, _fmt(w)) for s, t, w in skipped],
         limits=["带宽按权重比例编码，总流量 %s" % _fmt(total),
-                "两列布局：仅表达一跳流向，多级流向请拆多张图"],
+                "两列布局表达一跳流向；多阶段路径可用 params.stages"],
         params={"source": scol, "target": tcol, "weight": wcol,
                 "threshold": p.get("threshold"), "flows": len(edges)},
     )

@@ -18,6 +18,7 @@ python3 scripts/cli.py render --spec references/ex_trend.json  # 照抄一个改
 | 变化从哪来到哪去 | `ex_waterfall.json` | `waterfall_revenue.csv` | `项目,变化` | 阶梯式增减；分项之和核对总变化，对不上明确标注 |
 | 多项研究的效应量/合并结果 | `ex_forest.json` | `forest_studies.csv` | `study,effect,low,high,weight` | 方块+CI 横线+无效线+合并菱形；区间写反会被剔除并记录 |
 | 流量从哪来到哪去 | `ex_sankey.json` | `sankey_flow.csv` | `来源,去向,金额` | 左进右出，带宽=流量；总量写在说明行 |
+| 用户经过哪些阶段，在哪一步流失 | `ex_sankey_stages.json` | `sankey_journey.csv` | 每列一个阶段，每行是一条路径和人数 | 400 人经过四个阶段，143 人最终付费 |
 | 多方关系一眼看完 | `ex_chord.json` | `chord_rel.csv` | `系统A,系统B,调用次数` | 弧长与线宽按比例；低于阈值的边并入「其他」 |
 | 随时间的走势 | `ex_trend.json` | `narrative.csv` | `ym,event,cat,v` | 折线从 0 起；事件按真实时间落在下方面板，不等间距 |
 | 两类别的交叉计数 | `ex_heatmap.json` | `heat_region.csv` | `region,channel,count` | 每格有数字；计数之和等于样本数 |

@@ -1,9 +1,24 @@
-# bv-skills v2.5.0
+# bv-skills v2.6.0
 
 把 `beautiful-visualization-skills-v1.0.0`（1 个路由工作台 + bv-01~bv-20）重组为**一个可执行的 skill + 16 个渲染函数 + 审计产物**。
 
 原包 21 个 skill 里 0 个 `.py/.sh/.js`，20 章方法是纯文档，执行时靠人读懂再手写脚本。
 本包保留方法中的可判定部分并固化为代码，其余（分析判断、数据选期）仍由调用方决定。
+
+## v2.6.0 多阶段桑基图
+
+用一张路径表画出对象经过的连续阶段，例如获客、注册、试用和付费。
+设置 `kind: sankey`，用 `params.stages` 指定列顺序。
+逐条记录可直接计数，已经分组的数据可指定权重列。
+图上每条色带在中间节点延续同一条路径，JSON 审计可以对照阶段节点、相邻转移和完整路径。
+已有 `source` / `target` 两列写法继续适用于单段流向。
+
+```bash
+cd skills/bvkit-oneclick-charts
+python3 scripts/cli.py render --spec references/ex_sankey_stages.json --strict
+```
+
+随包提供的示例用 400 位模拟用户展示四阶段路径，其中 143 位最终付费。
 
 ## 审计与示例修复
 
@@ -101,7 +116,8 @@ bv-skills-v2.5.0/
 
 ```bash
 python3 -m pip install matplotlib numpy
-python3 -m pip install networkx wordcloud   # 仅 07/08/10、15 与 03 需要
+python3 -m pip install networkx wordcloud   # 网络图和词云的可选依赖
+python3 -m pip install pandas openpyxl      # 直接读取 .xlsx 时需要
 ```
 
 中文字体（缺了会 `BV_FONT` 中止，不会出豆腐块）：
