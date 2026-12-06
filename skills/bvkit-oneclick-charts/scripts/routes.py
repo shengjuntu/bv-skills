@@ -30,6 +30,7 @@ ROUTES = {
     "23": ("sankey", "流量去向（桑基图），支持两列边表与多阶段路径表"),
     "24": ("chord", "关系弦图，弧长与线宽按权重比例"),
     "25": ("waterfall", "变化拆解（瀑布图），分项之和核对总变化"),
+    "27": ("upset", "集合交集图，比较多个名单的精确重叠组合"),
     "26": ("forest", "效应量森林图（meta 分析），每行一项研究+CI，合并效应菱形"),
 }
 
@@ -62,6 +63,7 @@ RULES = {
     "23": ["flow_conserved", "threshold_declared"],
     "24": ["threshold_declared", "flow_conserved"],
     "25": ["parts_sum_balanced", "zero_baseline"],
+    "27": ["exact_intersections", "display_coverage_recorded"],
     "26": ["ci_ordered", "ref_line_present", "pooled_declared", "effect_scale_declared"],
 }
 
@@ -119,6 +121,8 @@ RULE_DOC = {
     "nonpositive_dropped": "零值与负值无法参与占比，必须剔除并记录，不得当成 0% 画",
     "flow_conserved": "流量图必须声明总量，且带宽与流量严格成比例",
     "parts_sum_balanced": "瀑布图分项之和必须等于声明的总变化，差额必须标注，不得静默抹平",
+    "exact_intersections": "每个成员只计入一个精确组合，并核对各名单人数与去重总数",
+    "display_coverage_recorded": "图中省略的交集组合与人数在图上声明，审计保留全部计数",
     "ci_ordered": "森林图每项研究必须满足 下限<=效应量<=上限，写反或越界必须剔除并记录",
     "ref_line_present": "森林图必须画出无效参考线（OR/RR/HR=1，MD/SMD=0），auto 推断需声明",
     "pooled_declared": "森林图合并效应必须显式声明，未声明不得编造汇总值",
@@ -161,6 +165,7 @@ KINDS = {
     "sankey": ("23", "两列节点与权重，或按顺序排列的阶段列与可选权重", "桑基图，带宽=流量，可跨阶段追踪路径"),
     "chord": ("24", "两列节点 + 一列权重（与 network 同格式）", "关系弦图，弧长与线宽按权重比例"),
     "waterfall": ("25", "一列类别 + 一列增减数值（可标期初/期末）", "瀑布图，分项核对总变化，差额标注"),
+    "upset": ("27", "多列独立名单，或成员列 + 名单列", "集合交集图，比较多个名单只在哪些组合中出现"),
     "forest": ("26", "研究名 + 效应量 + CI下限 + CI上限（可选权重）", "森林图（meta 分析），无效线+合并效应菱形"),
 }
 

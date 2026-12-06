@@ -1,9 +1,22 @@
-# bv-skills v2.6.0
+# bv-skills v2.7.0
 
 把 `beautiful-visualization-skills-v1.0.0`（1 个路由工作台 + bv-01~bv-20）重组为**一个可执行的 skill + 16 个渲染函数 + 审计产物**。
 
 原包 21 个 skill 里 0 个 `.py/.sh/.js`，20 章方法是纯文档，执行时靠人读懂再手写脚本。
 本包保留方法中的可判定部分并固化为代码，其余（分析判断、数据选期）仍由调用方决定。
+
+## v2.7.0 名单交集图（UpSet）
+
+把多份名单并排放进一张 Excel 或 CSV，按成员 ID 比较精确重叠。
+例如「只在 A 和 B」与「也在 C」分开计数。输入也支持成员和名单两列的归属明细。
+图上展示最常见的组合，审计包含完整计数，以及可选的成员明细。
+
+```bash
+cd skills/bvkit-oneclick-charts
+python3 scripts/cli.py render --spec references/ex_upset.json --strict
+```
+
+示例有 5 份活动名单和 67 位去重成员。其中 12 人只报了实战课和线上答疑。
 
 ## v2.6.0 多阶段桑基图
 

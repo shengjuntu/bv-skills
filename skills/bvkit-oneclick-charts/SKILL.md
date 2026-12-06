@@ -2,10 +2,10 @@
 name: bvkit-oneclick-charts
 display_name: '数据可视化一键出图'
 display_name_en: 'One-Click Data Visualization'
-description: '把一份表格（Excel/XLSX/CSV/JSON）或一句作图需求，变成一张带审计的静态图。用户说"画个柱状图/条形图/饼图""画个折线图/趋势图""做个数据可视化""把这份数据画成热力图/散点图/网络图/词云/矩阵/多阶段桑基图/弦图/瀑布图/森林图""这个数据该用什么图""出一张能核对口径的图""画图但别补零、别用双轴""给报告或 PPT 配张图"时使用。输出 png/svg/pdf/wav/gif。不用于海报、插画、写实图片和纯装饰图。'
-description_zh: '把 Excel/CSV/JSON 数据表或一句话变成静态图：柱状图、饼图、折线趋势图、热力图、散点图、网络图、桑基图（含多阶段）、弦图、瀑布图、森林图（meta 分析）、矩阵图、词云、小倍数等 23 种，PNG/SVG/PDF 任选。做图、做报表、给汇报配图都能直接跑。每张图附口径审计：柱状图强制 0 基线、饼图超 8 类合并「其他」、森林图校验置信区间上下限、补零与缺失会被标注拦下。适合数据分析、周报月报、PPT 与论文插图。'
-description_en: 'Turns an Excel/CSV table or a plain-language intent into an audited static chart, including bar, pie, line trend, heatmap, scatter, network, multi-stage Sankey, chord, waterfall, forest plot (meta-analysis), matrix, word cloud and small multiples. Exports PNG/SVG/PDF. Every chart ships with a provenance audit. Bars are pinned to a zero baseline, pies cap at 8 slices with an auto Other bucket, forest plots validate CI bounds, and zero-fills and missing cells are flagged. For data analysis, reports, slides and papers; not for posters or decorative art.'
-version: '2.6.0'
+description: '把一份表格（Excel/XLSX/CSV/JSON）或一句作图需求，变成一张带审计的静态图。用户说"画个柱状图/条形图/饼图""画个折线图/趋势图""做个数据可视化""把这份数据画成热力图/散点图/网络图/词云/矩阵/多阶段桑基图/集合交集图/弦图/瀑布图/森林图""这个数据该用什么图""出一张能核对口径的图""画图但别补零、别用双轴""给报告或 PPT 配张图"时使用。输出 png/svg/pdf/wav/gif。不用于海报、插画、写实图片和纯装饰图。'
+description_zh: '把 Excel/CSV/JSON 数据表或一句话变成静态图：柱状图、饼图、折线趋势图、热力图、散点图、网络图、桑基图（含多阶段）、弦图、瀑布图、森林图（meta 分析）、矩阵图、词云、小倍数、集合交集图（UpSet）等 24 种，PNG/SVG/PDF 任选。做图、做报表、给汇报配图都能直接跑。每张图附口径审计：柱状图强制 0 基线、饼图超 8 类合并「其他」、森林图校验置信区间上下限、补零与缺失会被标注拦下。适合数据分析、周报月报、PPT 与论文插图。'
+description_en: 'Turns an Excel/CSV table or a plain-language intent into an audited static chart, including bar, pie, line trend, heatmap, scatter, network, multi-stage Sankey, UpSet plot, chord, waterfall, forest plot (meta-analysis), matrix, word cloud and small multiples. Exports PNG/SVG/PDF. Every chart ships with a provenance audit. Bars are pinned to a zero baseline, pies cap at 8 slices with an auto Other bucket, forest plots validate CI bounds, and zero-fills and missing cells are flagged. For data analysis, reports, slides and papers; not for posters or decorative art.'
+version: '2.7.0'
 author: 'shengjuntu'
 allowed-tools:
   - Bash
@@ -21,6 +21,7 @@ tags:
   - 散点图
   - 网络图
   - 桑基图
+  - 集合交集图
   - 弦图
   - 瀑布图
   - 森林图
@@ -29,8 +30,8 @@ tags:
   - Excel
   - CSV
   - 数据分析
-examples_zh: ['把这个 Excel 表画成柱状图，从高到低排', '这份数据适合用什么图？先推荐再出图', '用这份表画出用户从获客、注册、试用到付费的多阶段桑基图']
-examples_en: ['Turn this Excel table into a bar chart sorted high to low', 'What chart suits this data? Recommend first, then render it', 'Draw the acquisition-to-payment journey as a multi-stage Sankey']
+examples_zh: ['把这个 Excel 表画成柱状图，从高到低排', '比较这五份名单，画出只在每种组合里出现的成员数', '用这份表画出用户从获客、注册、试用到付费的多阶段桑基图']
+examples_en: ['Turn this Excel table into a bar chart sorted high to low', 'Compare these five lists and plot their exact intersections', 'Draw the acquisition-to-payment journey as a multi-stage Sankey']
 compatibility: 'python3.9+ 与 matplotlib、numpy；网络需 networkx，词云需 wordcloud，读取 XLSX 需 pandas 与 openpyxl；需系统 CJK 字体（缺失直接报 BV_FONT 中止）。'
 ---
 
@@ -76,6 +77,7 @@ python3 scripts/cli.py selftest                 # 13 个内置样例 + 5 个反�
 | 关系网络、谁连谁 | `network` | 两列节点（一行一条关系） |
 | 变化从哪来、被什么吃掉 | `waterfall` | 一列类别 + 一列增减值（可标期初/期末） |
 | 流量从哪来、经过哪些阶段 | `sankey` | 两列节点加权重，或按顺序排列的阶段列加可选权重 |
+| 比较多份名单的重叠 | `upset` | 每列一份名单，或两列记录成员和名单的归属明细 |
 | 多方关系一眼看完 | `chord` | 两列节点 + 一列权重（与 network 同格式） |
 | 两期是否相似 | `similarity` | 两期相似度或两期指标 |
 | 分布与异常点 | `scatter` | 两列坐标，或两个可投影的数值 |
@@ -105,6 +107,7 @@ python3 scripts/cli.py selftest                 # 13 个内置样例 + 5 个反�
 | 瀑布图、变化拆解、增长归因、营收拆解 | `waterfall` |
 | 森林图、meta 分析、效应量、置信区间、合并效应、OR/RR/HR | `forest` |
 | 桑基图、用户路径、注册到付费、阶段流失 | `sankey`，多阶段用 `params.stages` |
+| UpSet、名单重叠、只在 A 和 B、多个集合交集 | `upset` |
 | 弦图、多方关系一圈、调用关系 | `chord` |
 | 词云、高频词、关键词 | `wordcloud` |
 | 矩阵、色块表、多指标一起看 | `matrix` |
@@ -129,6 +132,15 @@ python3 scripts/cli.py selftest                 # 13 个内置样例 + 5 个反�
 
 直接运行 `python3 scripts/cli.py render --spec references/ex_sankey_stages.json --strict`。
 JSON 审计包含各阶段、相邻转移和完整路径的汇总。
+
+## 名单交集图（UpSet）
+
+用 `params.set_columns` 指定并排的独立名单，列名是名单名称，单元格是成员编号。
+每列可以独立排序，空白单元格跳过。也可用 `params.item` 和 `params.set` 指定两列式归属明细。
+一个成员只算进其完整的组合，例如「仅 A 和 B」与「同时在 A、B、C」分别计数。
+在 Excel 中将带前导零的编号存为文本。
+
+示例见 [ex_upset.json](references/ex_upset.json)，参数和审计口径见 [params.md](references/params.md)。
 
 ## spec 格式
 

@@ -337,6 +337,50 @@ def main():
               and d.get("checks", {}).get("log_scale") is True)
         check("forest 无权重/无合并如实标注", ok, out)
 
+        lists = {
+            "kind": "upset", "out": "o_upset", "title": "名单交集", "note": "示例",
+            "params": {"set_columns": ["A", "B", "C", "空名单"], "top_n": 1, "include_members": True},
+            "data": {"rows": [
+                {"A": "001", "B": "1", "C": "", "空名单": ""},
+                {"A": "1", "B": "001", "C": "1"},
+                {"A": "001", "B": "NA", "C": "NA"},
+                {"A": "", "B": "", "C": ""},
+            ]},
+        }
+        code, out = run(tmp, lists, "--strict")
+        audit = json.load(open(os.path.join(tmp, "o_upset.audit.json"))) if code == 0 else {}
+        check("UpSet 分列名单精确计数，保留前导零、空名单和省略组合",
+              code == 0 and audit["checks"]["unique_items"] == 3
+              and audit["checks"]["duplicate_memberships"] == 1
+              and audit["checks"]["blank_rows"] == 1
+              and audit["checks"]["omitted_items"] == 2
+              and {"set": "空名单", "count": 0} in audit["set_sizes"]
+              and audit["intersections"] == [
+                  {"sets": ["B", "A", "C"], "count": 1, "shown": True, "members": ["1"]},
+                  {"sets": ["B", "A"], "count": 1, "shown": False, "members": ["001"]},
+                  {"sets": ["B", "C"], "count": 1, "shown": False, "members": ["NA"]},
+              ], out)
+
+        long_spec = dict(lists, out="o_upset_long",
+                         params={"item": "id", "set": "team"},
+                         data={"rows": [
+                             {"id": "a", "team": "甲"}, {"id": "b", "team": "乙"},
+                             {"id": "a", "team": "乙"}, {"id": "a", "team": "甲"},
+                         ]})
+        code, out = run(tmp, long_spec, "--strict")
+        audit = json.load(open(os.path.join(tmp, "o_upset_long.audit.json"))) if code == 0 else {}
+        check("UpSet 归属明细按成员去重，默认仅记录人数",
+              code == 0 and audit["checks"]["unique_items"] == 2
+              and audit["checks"]["duplicate_memberships"] == 1
+              and audit["intersections"] == [
+                  {"sets": ["乙", "甲"], "count": 1, "shown": True},
+                  {"sets": ["乙"], "count": 1, "shown": True},
+              ], out)
+        code, out = run(tmp, dict(long_spec, data={"rows": [{"id": "a", "team": ""}]}))
+        check("UpSet 拒绝归属不完整的明细行", code != 0 and "无法确定归属" in out, out)
+        code, out = run(tmp, dict(lists, params={"set_columns": ["A", "写错的列"]}))
+        check("UpSet 缺列提示可用列", code != 0 and "可用列" in out, out)
+
     failed = [r for r in results if not r[1]]
     print("\nresult: %s (%d checks, %d failed)" % ("PASS" if not failed else "FAIL",
                                                    len(results), len(failed)))

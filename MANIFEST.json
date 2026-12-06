@@ -1,10 +1,10 @@
 {
   "name": "bv-skills",
-  "version": "2.6.0",
+  "version": "2.7.0",
   "date": "2026-12-06",
   "lang": "zh-CN",
   "derived_from": "beautiful-visualization-skills-v1.0.0",
-  "chapters": 26,
+  "chapters": 27,
   "skills": [
     {
       "name": "bvkit-oneclick-charts",
@@ -12,7 +12,7 @@
       "path": "skills/bvkit-oneclick-charts",
       "entry": "SKILL.md",
       "runtime": "python3",
-      "renderers": 16,
+      "renderers": 17,
       "cli": [
         "guide",
         "list",
@@ -23,7 +23,7 @@
         "selftest"
       ],
       "entry_style": "按图表意图（kind）调用；chapter 仅作内部溯源与精确复刻入口",
-      "kinds": 23
+      "kinds": 24
     }
   ],
   "layout": {
@@ -39,7 +39,7 @@
   },
   "market": {
     "platform": "workbuddy",
-    "upload_zip": "bvkit-oneclick-charts-2.6.0.zip (root = SKILL.md, references/, scripts/, tests/)",
+    "upload_zip": "bvkit-oneclick-charts-2.7.0.zip (root = SKILL.md, references/, scripts/, tests/)",
     "required_fields": [
       "name",
       "display_name",
@@ -178,9 +178,19 @@
           "审计包含节点、相邻转移和完整路径的汇总与守恒结果",
           "新增 ex_sankey_stages.json 与 sankey_journey.csv"
         ]
+      },
+      {
+        "version": "2.7.0",
+        "display_name": "数据可视化一键出图",
+        "date": "2026-12-06",
+        "status": "仓库实现",
+        "changes": [
+          "新增多份名单的精确交集图 UpSet",
+          "支持并排列出的名单和成员归属明细，交集人数可核对"
+        ]
       }
     ],
-    "current": "仓库版本 v2.6.0，新增多阶段桑基图。市场发布状态请以 WorkBuddy 为准。",
+    "current": "仓库版本 v2.7.0，新增名单交集图。市场发布状态以 WorkBuddy 为准。",
     "note": "市场最新已发布版本为 v2.3.0。v2.4.0 已打包但上传卡在登录验证；v2.5.0 已包含 v2.4.0 全部内容并新增森林图，下次可直接更新到 v2.5.0。"
   },
   "kind_map": {
@@ -206,7 +216,8 @@
     "sankey": "23",
     "chord": "24",
     "waterfall": "25",
-    "forest": "26"
+    "forest": "26",
+    "upset": "27"
   },
   "chapter_map": {
     "01": "review",

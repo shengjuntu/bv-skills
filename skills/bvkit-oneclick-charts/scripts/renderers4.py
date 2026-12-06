@@ -14,7 +14,7 @@ from matplotlib.patches import PathPatch
 from matplotlib.path import Path
 
 from core import BVDataError, BVSpecError, PALETTE, color, new_audit
-from validate import coerce_number, is_blank_stage
+from validate import coerce_number, is_empty_cell
 
 TWO_PI = 2 * np.pi
 
@@ -150,7 +150,7 @@ def _path_weights(rows, stages, weight_column):
         if weight == 0:
             zero_rows.append(row_number)
             continue
-        path = tuple(None if is_blank_stage(row.get(stage)) else _cat(row[stage])
+        path = tuple(None if is_empty_cell(row.get(stage)) else _cat(row[stage])
                      for stage in stages)
         grouped[path].append(weight)
     if not grouped:

@@ -1,0 +1,19 @@
+{
+  "kind": "upset",
+  "out": "out/upset_activities",
+  "title": "哪些活动经常被一起报名？",
+  "note": "模拟报名数据。12 人只报了实战课和线上答疑。",
+  "data": {
+    "path": "upset_members.csv"
+  },
+  "params": {
+    "set_columns": [
+      "实战课",
+      "线上答疑",
+      "主题讨论",
+      "项目辅导",
+      "成果展示"
+    ],
+    "top_n": 10
+  }
+}

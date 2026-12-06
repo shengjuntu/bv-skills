@@ -38,7 +38,7 @@ def detect_encoding(path):
     raise BVDataError("cannot decode %s as utf-8 or gbk" % path)
 
 
-def load_table(path, sheet=None):
+def load_table(path, sheet=None, preserve_identifiers=False):
     """Return (rows: list[dict], meta: dict). Supports csv/tsv/json/xlsx."""
     if not os.path.exists(path):
         raise BVDataError("data file not found: %s" % path)
@@ -51,7 +51,13 @@ def load_table(path, sheet=None):
         except ImportError:
             raise BVDataError("xlsx needs pandas + openpyxl")
         kw = {"sheet_name": sheet} if sheet else {}
-        df = pd.read_excel(path, **kw)
+        if preserve_identifiers:
+            kw.update(dtype=object, keep_default_na=False)
+        try:
+            df = pd.read_excel(path, **kw)
+        except ImportError as exc:
+            engine = "xlrd" if lower.endswith(".xls") else "openpyxl"
+            raise BVDataError(f"读取 {os.path.splitext(lower)[1]} 需要安装 {engine}") from exc
         meta["columns"] = list(df.columns)
         meta["sheets"] = None
         rows = df.where(pd.notnull(df), None).to_dict("records")
@@ -145,8 +151,8 @@ def is_missing(v):
     return v is None or (isinstance(v, str) and (v.strip() == "" or DEFECT_PAT.search(v)))
 
 
-def is_blank_stage(value):
-    """Only empty cells become missing nodes; named states remain valid categories."""
+def is_empty_cell(value):
+    """Detect empty cells while preserving explicit text labels."""
     return (value is None or (isinstance(value, str) and not value.strip())
             or (isinstance(value, float) and math.isnan(value)))
 
@@ -191,23 +197,33 @@ def validate(rows, spec=None, meta=None):
     date_cols = spec.get("date_columns") or []
     date_format = spec.get("date_format")
     params = spec.get("params") or {}
+    chapter = str(spec.get("chapter"))
     stages = params.get("stages")
-    stage_cols = set()
-    if str(spec.get("chapter")) == "23" and isinstance(stages, list):
-        stage_cols = {stage for stage in stages if isinstance(stage, str)}
-        extra_cols = [params.get("weight", params.get("value")), *date_cols,
-                      *(spec.get("primary_key") or []), *(b["col"] for b in spec.get("bounds") or [])]
-        used_cols = stage_cols.union(col for col in extra_cols if isinstance(col, str))
+    category_cols, padding_cols, extra_cols = set(), set(), []
+    if chapter == "23" and isinstance(stages, list):
+        category_cols = {stage for stage in stages if isinstance(stage, str)}
+        extra_cols.append(params.get("weight", params.get("value")))
+    if chapter == "27":
+        lists = params.get("set_columns")
+        if isinstance(lists, list):
+            padding_cols = {col for col in lists if isinstance(col, str)}
+            category_cols = padding_cols
+        else:
+            category_cols = {col for col in (params.get("item"), params.get("set")) if isinstance(col, str)}
+    if category_cols:
+        extra_cols.extend([*date_cols, *(spec.get("primary_key") or []),
+                           *(b["col"] for b in spec.get("bounds") or [])])
+        used_cols = category_cols.union(col for col in extra_cols if isinstance(col, str))
         cols = list(dict.fromkeys(c for row in rows for c in row if c in used_cols))
     profiles, issues, prepared = [], [], [dict(r) for r in rows]
 
     for c in cols:
         vals = [r.get(c) for r in rows]
         fmt = date_format if c in date_cols else None
-        if c in stage_cols:
-            missing = sum(is_blank_stage(value) for value in vals)
+        if c in category_cols:
+            missing = sum(is_empty_cell(value) for value in vals)
             prof = {"name": c, "kind": "category", "issues": [],
-                    "n": len(vals) - missing, "missing": missing}
+                    "n": len(vals) - missing, "missing": 0 if c in padding_cols else missing}
         else:
             prof = profile_column(c, vals, fmt)
         profiles.append(prof)
