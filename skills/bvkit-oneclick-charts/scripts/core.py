@@ -3,7 +3,7 @@ import json
 import os
 import sys
 
-VERSION = "2.8.0"
+VERSION = "2.9.0"
 
 
 class BVError(Exception):
@@ -111,6 +111,8 @@ def write_audit(audit, out_base, fmt="json"):
     lines = ["# bvkit audit", "", "| 字段 | 值 |", "| --- | --- |"]
     for k in ["chapter", "renderer", "output", "data_source", "n_records"]:
         lines.append("| %s | %s |" % (k, audit.get(k)))
+    if audit.get("thresholds_csv"):
+        lines.append("| thresholds_csv | %s |" % audit["thresholds_csv"])
     lines += ["", "## 校验", "", "| 项 | 结果 |", "| --- | --- |"]
     for k, v in (audit.get("checks") or {}).items():
         lines.append("| %s | %s |" % (k, v))

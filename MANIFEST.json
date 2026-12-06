@@ -1,10 +1,10 @@
 {
   "name": "bv-skills",
-  "version": "2.8.0",
+  "version": "2.9.0",
   "date": "2026-12-06",
   "lang": "zh-CN",
   "derived_from": "beautiful-visualization-skills-v1.0.0",
-  "chapters": 28,
+  "chapters": 29,
   "skills": [
     {
       "name": "bvkit-oneclick-charts",
@@ -12,7 +12,7 @@
       "path": "skills/bvkit-oneclick-charts",
       "entry": "SKILL.md",
       "runtime": "python3",
-      "renderers": 18,
+      "renderers": 19,
       "cli": [
         "guide",
         "list",
@@ -23,7 +23,7 @@
         "selftest"
       ],
       "entry_style": "按图表意图（kind）调用；chapter 仅作内部溯源与精确复刻入口",
-      "kinds": 25
+      "kinds": 26
     }
   ],
   "layout": {
@@ -39,7 +39,7 @@
   },
   "market": {
     "platform": "workbuddy",
-    "upload_zip": "bvkit-oneclick-charts-2.8.0.zip (root = SKILL.md, references/, scripts/, tests/)",
+    "upload_zip": "bvkit-oneclick-charts-2.9.0.zip (root = SKILL.md, references/, scripts/, tests/)",
     "required_fields": [
       "name",
       "display_name",
@@ -198,9 +198,19 @@
           "新增带行列聚类树的热力图 cluster_heatmap",
           "支持 Z 分数标准化、距离和连接法选择，审计可复核行列排序"
         ]
+      },
+      {
+        "version": "2.9.0",
+        "display_name": "数据可视化一键出图",
+        "date": "2026-12-06",
+        "status": "仓库实现",
+        "changes": [
+          "新增二分类 ROC、AUC 与多模型共同样本比较",
+          "支持指定误报上限、低误报区放大与逐阈值 CSV 导出"
+        ]
       }
     ],
-    "current": "仓库版本 v2.8.0，新增带聚类树的热力图。市场发布状态以 WorkBuddy 为准。",
+    "current": "仓库版本 v2.9.0，新增 ROC 曲线和阈值表。市场发布状态以 WorkBuddy 为准。",
     "note": "市场最新已发布版本为 v2.3.0。v2.4.0 已打包但上传卡在登录验证；v2.5.0 已包含 v2.4.0 全部内容并新增森林图，下次可直接更新到 v2.5.0。"
   },
   "kind_map": {
@@ -228,7 +238,8 @@
     "waterfall": "25",
     "forest": "26",
     "upset": "27",
-    "cluster_heatmap": "28"
+    "cluster_heatmap": "28",
+    "roc": "29"
   },
   "chapter_map": {
     "01": "review",

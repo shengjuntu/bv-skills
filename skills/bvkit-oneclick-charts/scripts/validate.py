@@ -200,6 +200,7 @@ def validate(rows, spec=None, meta=None):
     chapter = str(spec.get("chapter"))
     stages = params.get("stages")
     category_cols, padding_cols, extra_cols = set(), set(), []
+    score_cols = set()
     if chapter == "23" and isinstance(stages, list):
         category_cols = {stage for stage in stages if isinstance(stage, str)}
         extra_cols.append(params.get("weight", params.get("value")))
@@ -216,6 +217,13 @@ def validate(rows, spec=None, meta=None):
         metric_cols = params.get("columns")
         if isinstance(metric_cols, list):
             extra_cols.extend(metric_cols)
+    if chapter == "29":
+        label = params.get("label")
+        category_cols = {label} if isinstance(label, str) else set()
+        scores = params.get("scores")
+        if isinstance(scores, list):
+            score_cols = {col for col in scores if isinstance(col, str)}
+            extra_cols.extend(score_cols)
     if category_cols:
         extra_cols.extend([*date_cols, *(spec.get("primary_key") or []),
                            *(b["col"] for b in spec.get("bounds") or [])])
@@ -225,7 +233,7 @@ def validate(rows, spec=None, meta=None):
 
     for c in cols:
         vals = [r.get(c) for r in rows]
-        fmt = date_format if c in date_cols else None
+        fmt = "decimal" if c in score_cols else (date_format if c in date_cols else None)
         if c in category_cols:
             missing = sum(is_empty_cell(value) for value in vals)
             prof = {"name": c, "kind": "category", "issues": [],

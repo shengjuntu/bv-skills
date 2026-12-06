@@ -21,6 +21,7 @@ python3 scripts/cli.py render --spec references/ex_trend.json  # 照抄一个改
 | 用户经过哪些阶段，在哪一步流失 | `ex_sankey_stages.json` | `sankey_journey.csv` | 每列一个阶段，每行是一条路径和人数 | 400 人经过四个阶段，143 人最终付费 |
 | 比较 5 份名单的精确重叠 | `ex_upset.json` | `upset_members.csv` | 每列一份名单，格内是成员 ID | 67 位去重成员，其中 12 人只报了实战课和线上答疑，另有 8 人还参加主题讨论 |
 | 哪些样本、指标表现相似 | `ex_cluster_heatmap.json` | `cluster_outlets.csv` | 样本名与数值指标 | 9 个网点重排为 3 个相似组，6 个指标聚成 3 对 |
+| 误报率不超过 1% 时，哪个模型检出更多 | `ex_roc.json` | `roc_vad.csv` | 真实标签与两列语音检测得分 | 使用 300 条共同有效样本，方案 A 检出 45%，方案 B 检出 60% |
 | 多方关系一眼看完 | `ex_chord.json` | `chord_rel.csv` | `系统A,系统B,调用次数` | 弧长与线宽按比例；低于阈值的边并入「其他」 |
 | 随时间的走势 | `ex_trend.json` | `narrative.csv` | `ym,event,cat,v` | 折线从 0 起；事件按真实时间落在下方面板，不等间距 |
 | 两类别的交叉计数 | `ex_heatmap.json` | `heat_region.csv` | `region,channel,count` | 每格有数字；计数之和等于样本数 |

@@ -1,0 +1,18 @@
+{
+  "kind": "roc",
+  "out": "out/roc_vad",
+  "title": "误报最多 1% 时，哪套方案检出更多语音？",
+  "note": "模拟数据。每行是一段已标注音频，两套方案的得分越高越倾向有语音。",
+  "data": {
+    "path": "roc_vad.csv"
+  },
+  "params": {
+    "label": "真实标签",
+    "positive_label": "有语音",
+    "scores": [
+      "方案 A",
+      "方案 B"
+    ],
+    "max_fpr": 0.01
+  }
+}

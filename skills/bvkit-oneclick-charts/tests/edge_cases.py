@@ -6,6 +6,7 @@
 每个用例断言「用户能看懂的错误」或「能正常出图」，覆盖首跑最容易踩的坑：
 空表、列名写错、时间格式、formats 大小写、缺 out、缺 title、audit 产物路径。
 """
+import csv
 import json
 import os
 import subprocess
@@ -428,6 +429,43 @@ def main():
         check("聚类热力图 Ward 连接法限制为欧氏距离", code != 0 and "需要欧氏距离" in out, out)
         code, out = run(tmp, dict(small, params=dict(small_params, metric="correlation")))
         check("聚类热力图提示相关距离中的常量向量", code != 0 and "聚类向量为常量" in out, out)
+
+        roc_params = {"label": "y", "positive_label": 1, "scores": ["A", "B"], "max_fpr": 0.5}
+        roc_rows = [
+            {"y": 1, "A": 0.8, "B": 0.91}, {"y": 0, "A": 0.8, "B": 0.30},
+            {"y": 1, "A": 0.4, "B": 0.70}, {"y": 0, "A": 0.2, "B": 0.10},
+            {"y": 1, "A": "", "B": 0.1}, {"y": 0, "A": 0.9, "B": None},
+        ]
+        roc = {"kind": "roc", "out": "o_roc", "title": "ROC 测试", "note": "示例",
+               "data": {"rows": roc_rows}, "params": roc_params}
+        code, out = run(tmp, roc, "--strict")
+        if code == 0:
+            with open(os.path.join(tmp, "o_roc.audit.json"), encoding="utf-8") as file:
+                audit = json.load(file)
+            with open(audit["thresholds_csv"], encoding="utf-8-sig", newline="") as file:
+                points = list(csv.DictReader(file))
+        else:
+            audit, points = {}, []
+        check("ROC 共用有效样本，同分合并，AUC 与实际阈值可复算",
+              code == 0 and audit["checks"]["samples"] == 4
+              and audit["excluded_data_rows"] == [5, 6]
+              and audit["missing_by_column"] == {"y": 0, "A": 1, "B": 1}
+              and [m["auc"] for m in audit["models"]] == [0.625, 1.0]
+              and [m["operating_point"]["threshold"] for m in audit["models"]] == [0.4, 0.7]
+              and len(points) == 9
+              and [(r["tp"], r["fp"], r["tn"], r["fn"]) for r in points if r["selected"] == "True"]
+              == [("2", "1", "1", "0"), ("2", "0", "2", "0")], out)
+        code, out = run(tmp, dict(roc, out="o_roc_zero", params=dict(roc_params, max_fpr=0)), "--strict")
+        if code == 0:
+            with open(os.path.join(tmp, "o_roc_zero.audit.json"), encoding="utf-8") as file:
+                audit = json.load(file)
+        check("ROC 零误报约束能返回不报正例的实际策略",
+              code == 0 and audit["models"][0]["operating_point"]["threshold"] is None
+              and audit["models"][0]["operating_point"]["decision_rule"] == "no_positive_predictions", out)
+        code, out = run(tmp, dict(roc, data={"rows": [roc_rows[0], roc_rows[-1]]}))
+        check("ROC 拒绝只有一个类别的共同样本", code != 0 and "共同有效样本" in out, out)
+        code, out = run(tmp, dict(roc, data={"rows": [roc_rows[0], dict(roc_rows[1], A="inf")]}))
+        check("ROC 非有限得分指出原数据行和列", code != 0 and "数据第 2 行的得分列「A」" in out, out)
 
     failed = [r for r in results if not r[1]]
     print("\nresult: %s (%d checks, %d failed)" % ("PASS" if not failed else "FAIL",

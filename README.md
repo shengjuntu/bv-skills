@@ -1,9 +1,23 @@
-# bv-skills v2.8.0
+# bv-skills v2.9.0
 
 把 `beautiful-visualization-skills-v1.0.0`（1 个路由工作台 + bv-01~bv-20）重组为**一个可执行的 skill + 16 个渲染函数 + 审计产物**。
 
 原包 21 个 skill 里 0 个 `.py/.sh/.js`，20 章方法是纯文档，执行时靠人读懂再手写脚本。
 本包保留方法中的可判定部分并固化为代码，其余（分析判断、数据选期）仍由调用方决定。
+
+## v2.9.0 ROC 曲线与阈值导出
+
+从一列真实二分类标签和若干模型得分生成 ROC 曲线及 AUC。
+指定误报率上限时，图上标出所选的实际阈值，低误报区还可放大查看。
+`.thresholds.csv` 导出所有阈值的检出率、误报率与混淆矩阵四项计数。
+各模型使用同一批完整样本，审计记录缺失和排除数量。
+
+```bash
+cd skills/bvkit-oneclick-charts
+python3 scripts/cli.py render --spec references/ex_roc.json --strict
+```
+
+示例比较两套模拟语音检测方案。在 1% 误报率限制下，两套方案分别检出 45% 和 60%。
 
 ## v2.8.0 带聚类树的热力图
 
