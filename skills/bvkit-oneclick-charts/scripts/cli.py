@@ -31,11 +31,14 @@ def _load_spec(path):
         return json.load(f)
 
 
+PARAMETER_DATA_RENDERERS = {"geo", "volume", "animation"}
+
+
 def _resolve(spec, spec_dir=None):
     """Fill renderer from the chart intent (kind/chart) or the chapter route; load data.
 
     入口优先级：kind / chart > chapter。
-    相对路径的 data.path 先按 cwd 找，找不到再按 spec 所在目录找（便于 examples 就地运行）。
+    相对路径的 data.path 按 spec 所在目录解析。
     """
     kind = spec.get("kind") or spec.get("chart")
     chapter = None
@@ -58,10 +61,7 @@ def _resolve(spec, spec_dir=None):
         raise BVError("unknown renderer %r; available: %s" % (renderer, sorted(ALL_RENDERERS)))
     data = spec.get("data") or {}
     path = data.get("path")
-    if path and not os.path.isabs(path) and not os.path.exists(path) and spec_dir:
-        cand = os.path.join(spec_dir, path)
-        if os.path.exists(cand):
-            path = cand
+    path = _data_path(path, spec_dir)
     if path:
         rows, meta = load_table(path, sheet=data.get("sheet"))
     elif data.get("rows"):
@@ -121,12 +121,10 @@ def RULE_DOC_TEXT(rule):
     return RULE_DOC.get(rule, rule)
 
 
-def _data_path(path, spec_path, data):
-    """相对 data.path：先按 cwd 找，找不到再按 spec 所在目录找。"""
-    if not path or os.path.isabs(path) or os.path.exists(path):
-        return path
-    cand = os.path.join(os.path.dirname(os.path.abspath(spec_path)), path)
-    return cand if os.path.exists(cand) else path
+def _data_path(path, spec_dir):
+    if path and spec_dir and not os.path.isabs(path):
+        return os.path.join(spec_dir, path)
+    return path
 
 
 def cmd_validate(args):
@@ -140,8 +138,8 @@ def cmd_validate(args):
     path = args.data or data.get("path")
     if not path:
         raise BVError("validate needs --data or spec.data.path")
-    if args.spec:
-        path = _data_path(path, args.spec, data)
+    if args.spec and not args.data:
+        path = _data_path(path, os.path.dirname(os.path.abspath(args.spec)))
     rows, meta = load_table(path, sheet=(data.get("sheet") if data else None))
     report, prepared = validate(rows, spec=spec, meta=meta)
     print_report(report)
@@ -192,7 +190,7 @@ def cmd_render(args):
     out = spec.get("out")
     if not out:
         raise BVSpecError("spec 缺少 out（产物路径前缀，如 \"out/sales\"，不要带扩展名）")
-    if not rows:
+    if not rows and renderer not in PARAMETER_DATA_RENDERERS:
         raise BVDataError("空表：%s 没有可画的数据行" % ((meta or {}).get("path") or "inline data"))
     if not os.path.isabs(out):
         out = os.path.abspath(out)
@@ -217,8 +215,9 @@ def cmd_render(args):
     base = os.path.splitext(written[0])[0]
     if out.lower().endswith((".png", ".svg", ".pdf")):
         base = os.path.splitext(out)[0]
-    json_p, md_p = write_audit(audit, base)
     ra = review_audit(audit, chapter)
+    audit["rule_review"] = ra
+    json_p, _ = write_audit(audit, base)
     print("rendered: %s" % ", ".join(written))
     print("audit:    %s" % json_p)
     print("rules:    %d satisfied / %d not_satisfied / %d manual"
@@ -229,7 +228,7 @@ def cmd_render(args):
         print("需人工复核: %s" % ", ".join(ra["unverified"]))
     if findings:
         print("\nreview note:\n" + format_findings(findings))
-    return 0
+    return 3 if args.strict and ra["not_satisfied"] else 0
 
 
 def cmd_review(args):
@@ -242,7 +241,7 @@ def cmd_review(args):
     data = spec.get("data") or {}
     report = None
     if data.get("path"):
-        rows, meta = load_table(_data_path(data["path"], args.spec, data), sheet=data.get("sheet"))
+        rows, meta = load_table(_data_path(data["path"], os.path.dirname(os.path.abspath(args.spec))), sheet=data.get("sheet"))
         report, _ = validate(rows, spec=spec, meta=meta)
     findings = review_spec(spec, report)
     if report:
@@ -279,6 +278,7 @@ def build_parser():
     ren = sub.add_parser("render", help="一键出图 + 审计")
     ren.add_argument("--spec", required=True)
     ren.add_argument("--force", action="store_true")
+    ren.add_argument("--strict", action="store_true", help="产物审计有明确失败时返回 3")
     ren.set_defaults(func=cmd_render)
 
     rev = sub.add_parser("review", help="渲染前静态评审配置")

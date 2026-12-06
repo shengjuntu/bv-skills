@@ -4,7 +4,7 @@
   "note": "示例数据，仅演示画法；实际 meta 分析需声明研究来源与异质性",
   "out": "out/forest_studies",
   "formats": ["png"],
-  "data": {"path": "references/forest_studies.csv"},
+  "data": {"path": "forest_studies.csv"},
   "params": {
     "study": "study",
     "effect": "effect",

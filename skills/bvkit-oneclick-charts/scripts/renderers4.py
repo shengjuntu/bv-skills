@@ -4,6 +4,8 @@
 两个类型共有的口径：流量/总量按权重比例编码（弧长与带宽同比例）、低于阈值的边
 必须合并或过滤并记账、不提供 3D 与双轴。
 """
+import math
+
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.patches import PathPatch
@@ -53,6 +55,8 @@ def _edges(rows, scol, tcol, wcol):
         w = coerce_number(r.get(wcol))
         if not s or not t or w is None:
             continue
+        if not math.isfinite(w):
+            raise BVDataError("流量权重必须是有限数：%s → %s" % (s, t))
         if w <= 0:
             skipped.append((s, t, w))
             continue
@@ -61,26 +65,54 @@ def _edges(rows, scol, tcol, wcol):
     return agg, skipped
 
 
-def _apply_threshold(agg, p, notes):
-    """低于阈值的边并入「其他」方向，返回 (edges, dropped)。"""
-    th = p.get("threshold")
-    if th is None:
-        return dict(agg), []
-    th = coerce_number(th)
-    if not th or th <= 0:
-        return dict(agg), []
-    edges, dropped = {}, []
-    for (s, t), w in agg.items():
-        if w < th:
-            # 低流量边统一并入目标侧的「其他」；两端任一已是「其他」的，直接丢弃
-            # （若两侧都并入会把同一条流量记两次）
-            dropped.append((s, t, w))
-            if t != "其他" and s != "其他":
-                key = (s, "其他")
-                edges[key] = edges.get(key, 0.0) + w
-            continue
-        edges[(s, t)] = edges.get((s, t), 0.0) + w
-    return edges, dropped
+def _apply_threshold(agg, params):
+    threshold = coerce_number(params.get("threshold"))
+    if threshold is None or threshold == 0:
+        return dict(agg), [], None
+    if not math.isfinite(threshold) or threshold < 0:
+        raise BVSpecError("threshold 必须是非负有限数")
+    if not any(weight < threshold for weight in agg.values()):
+        return dict(agg), [], None
+    occupied = {node for edge in agg for node in edge}
+    other = "其他"
+    suffix = 1
+    while other in occupied:
+        other = "其他（低流量汇总 %d）" % suffix
+        suffix += 1
+    edges, merged = {}, []
+    for (source, target), weight in agg.items():
+        if weight < threshold:
+            merged.append((source, target, weight))
+            target = other
+        edge = (source, target)
+        edges[edge] = edges.get(edge, 0.0) + weight
+    return edges, merged, other
+
+
+def _flow_balance(input_edges, plotted_edges):
+    def source_totals(edges):
+        totals = {}
+        for (source, _), weight in edges.items():
+            totals.setdefault(source, []).append(weight)
+        return {source: math.fsum(weights) for source, weights in totals.items()}
+
+    input_total = math.fsum(input_edges.values())
+    plotted_total = math.fsum(plotted_edges.values())
+    before = source_totals(input_edges)
+    after = source_totals(plotted_edges)
+    conserved = math.isclose(input_total, plotted_total, rel_tol=1e-12) and (
+        before.keys() == after.keys()
+        and all(math.isclose(weight, after[source], rel_tol=1e-12)
+                for source, weight in before.items())
+    )
+    return {
+        "flow_conserved": conserved,
+        "input_total": input_total,
+        "plotted_total": plotted_total,
+        "flow_difference": plotted_total - input_total,
+        "input_by_source": before,
+        "plotted_by_source": after,
+    }
 
 
 # ---------------------------------------------------------------- sankey
@@ -97,7 +129,7 @@ def render_sankey(rows, p, spec, meta):
     agg, skipped = _edges(rows, scol, tcol, wcol)
     if not agg:
         raise BVDataError("sankey 没有有效流量行（source/target/weight 三列都非空）")
-    edges, dropped = _apply_threshold(agg, p, notes)
+    edges, dropped, other = _apply_threshold(agg, p)
 
     src_out, tgt_in = {}, {}
     for (s, t), w in edges.items():
@@ -112,6 +144,7 @@ def render_sankey(rows, p, spec, meta):
 
     H, GAP, X0, X1 = 0.72, 0.055, 0.10, 0.90
     n_rows = max(len(srcs), len(tgts))
+    GAP = min(GAP, H / (2 * n_rows))
     unit = (H - GAP * (n_rows - 1)) / total
 
     def stack(order, side):
@@ -179,13 +212,14 @@ def render_sankey(rows, p, spec, meta):
     fig.suptitle(title, x=0.012, ha="left", fontsize=11.5)
     notes.insert(0, "总流量 %s；左=来源，右=去向，带宽与数值成比例" % _fmt(total))
     if dropped:
-        notes.append("%d 条原始边低于阈值被合并" % len(dropped))
+        notes.append("%d 条原始边低于阈值并入「%s」" % (len(dropped), other))
     fig.text(0.012, 0.945, "；".join(notes), fontsize=7.8, color="#777777", ha="left")
     fig.tight_layout(rect=[0, 0, 1, 0.92])
 
     checks = {
-        "flow_conserved": True,
+        **_flow_balance(agg, edges),
         "threshold_set": p.get("threshold") is not None,
+        "aggregation_target": other,
         "flows": len(edges),
         "nodes": len(srcs) + len(tgts),
         "total": total,
@@ -196,7 +230,7 @@ def render_sankey(rows, p, spec, meta):
         chapter=spec.get("chapter"), renderer="sankey",
         data_source=(meta or {}).get("path") or "inline", n_records=len(rows),
         checks=checks,
-        dropped=["%s→%s（%s）低于阈值并入「其他」" % (s, t, _fmt(w)) for s, t, w in dropped],
+        dropped=["%s→%s（%s）低于阈值并入「%s」" % (s, t, _fmt(w), other) for s, t, w in dropped],
         missing=["%s→%s 权重 %s（≤0），不参与流量编码" % (s, t, _fmt(w)) for s, t, w in skipped],
         limits=["带宽按权重比例编码，总流量 %s" % _fmt(total),
                 "两列布局：仅表达一跳流向，多级流向请拆多张图"],
@@ -220,7 +254,7 @@ def render_chord(rows, p, spec, meta):
     agg, skipped = _edges(rows, scol, tcol, wcol)
     if not agg:
         raise BVDataError("chord 没有有效关系行（source/target/weight 三列都非空）")
-    edges, dropped = _apply_threshold(agg, p, notes)
+    edges, dropped, other = _apply_threshold(agg, p)
 
     # 无向节点总度数
     degree, order = {}, []
@@ -235,7 +269,8 @@ def render_chord(rows, p, spec, meta):
         raise BVDataError("chord 的权重合计为 0，无法按比例编码")
 
     R, GAP, CX, CY = 1.0, 0.035, 0.0, 0.0
-    unit = (TWO_PI - GAP * len(order)) / total
+    GAP = min(GAP, TWO_PI / (2 * len(order)))
+    unit = (TWO_PI - GAP * len(order)) / math.fsum(degree.values())
 
     # 弧段：从顶部开始，按出现顺序
     arcs, a = {}, np.pi / 2
@@ -275,44 +310,32 @@ def render_chord(rows, p, spec, meta):
         ax.text(lx, ly, "%s %s" % (nd, _fmt(degree[nd])), rotation=rot, rotation_mode="anchor",
                 ha=ha, va="center", fontsize=8.2, color="#333333")
 
-    # 弦：每条边在源弧与目标弧上按源顺序分配子段
-    by_edge_src, by_edge_tgt = {}, {}
-    for (s, t), w in edges.items():
-        by_edge_src.setdefault(s, []).append((t, w))
-        by_edge_tgt.setdefault(t, []).append((s, w))
-
-    used_src, used_tgt = {nd: arcs[nd][0] for nd in order}, {nd: arcs[nd][0] for nd in order}
+    # 入边与出边共用弧段游标，每条边占用两个端点的容量。
+    cursor = {node: arcs[node][0] for node in order}
     max_w = max(edges.values())
-    for s in order:
-        for t, w in sorted(by_edge_src.get(s, []), key=lambda e: order.index(e[0])):
-            if (s, t) not in edges:
-                continue
-            span = w * unit
-            s1, s0 = used_src[s], used_src[s] - span
-            used_src[s] = s0
-            if (s, t) == (t, s):
-                t1, t0 = s1, s0  # 自环
-            else:
-                t1, t0 = used_tgt[t], used_tgt[t] - span
-                used_tgt[t] = t0
-            m1, m2 = (s1 + s0) / 2, (t1 + t0) / 2
-            p1, p2 = pt(m1), pt(m2)
-            c1, c2 = pt(m1, 0.55), pt(m2, 0.55)
-            path = Path([p1, c1, c2, p2], [Path.MOVETO, Path.CURVE4, Path.CURVE4, Path.CURVE4])
-            ax.add_patch(PathPatch(path, fill=False, edgecolor=color(ci[s]),
-                                   lw=1.2 + 5.0 * w / max_w, alpha=0.30, zorder=1))
+    for (source, target), weight in edges.items():
+        span = weight * unit
+        start = cursor[source] - span / 2
+        cursor[source] -= span
+        end = cursor[target] - span / 2
+        cursor[target] -= span
+        points = [pt(start), pt(start, 0.55), pt(end, 0.55), pt(end)]
+        path = Path(points, [Path.MOVETO, Path.CURVE4, Path.CURVE4, Path.CURVE4])
+        ax.add_patch(PathPatch(path, fill=False, edgecolor=color(ci[source]),
+                               lw=5.0 * weight / max_w, alpha=0.30, zorder=1))
 
     title = p.get("title") or "关系弦图"
     fig.suptitle(title, x=0.02, y=0.99, ha="left", fontsize=11.5)
     notes.insert(0, "总量 %s；弧长与线宽均按权重比例" % _fmt(total))
     if dropped:
-        notes.append("%d 条关系低于阈值已并入「其他」" % len(dropped))
+        notes.append("%d 条关系低于阈值已并入「%s」" % (len(dropped), other))
     fig.text(0.02, 0.945, "；".join(notes), fontsize=7.8, color="#777777", ha="left")
     fig.tight_layout(rect=[0, 0, 1, 0.90])
 
     checks = {
         "threshold_set": p.get("threshold") is not None,
-        "flow_conserved": True,
+        "aggregation_target": other,
+        **_flow_balance(agg, edges),
         "links": len(edges),
         "nodes": len(order),
         "total": total,
@@ -323,7 +346,7 @@ def render_chord(rows, p, spec, meta):
         chapter=spec.get("chapter"), renderer="chord",
         data_source=(meta or {}).get("path") or "inline", n_records=len(rows),
         checks=checks,
-        dropped=["%s↔%s（%s）低于阈值并入「其他」" % (s, t, _fmt(w)) for s, t, w in dropped],
+        dropped=["%s↔%s（%s）低于阈值并入「%s」" % (s, t, _fmt(w), other) for s, t, w in dropped],
         missing=["%s↔%s 权重 %s（≤0），不参与编码" % (s, t, _fmt(w)) for s, t, w in skipped],
         limits=["弧长按节点总权重比例、线宽按单条关系占比编码，总量 %s" % _fmt(total),
                 "关系过多时弦会交叉变密，超过 30 条建议改用 network"],

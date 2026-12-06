@@ -143,7 +143,7 @@ python3 scripts/cli.py selftest                 # 13 个内置样例 + 5 个反�
 ```
 
 - `data` 三选一：`{"path": "x.csv"}`、`{"path": "x.xlsx", "sheet": "S1"}`、`{"rows": [...]}`。
-- `data.path` 相对 spec 所在目录解析（先试 cwd），所以 spec 和 csv 放一起就能直接跑。
+- `data.path` 相对 spec 所在目录解析，所以 spec 和 csv 放一起就能直接跑。
 - `out` 不要带扩展名；相对路径按**当前工作目录**解析，运行时会打印绝对路径（audit 里也记 `output`）。
 - `formats` 只接受 png/svg/pdf/wav/gif（大小写不敏感，重复自动去重）；写错会直接报错，不会静默换成别的格式。
 - 退出码：0 成功；1 环境/参数错误；2 数据核验失败；3 评审拦截。`--force` 可越过 2/3，但审计留痕。

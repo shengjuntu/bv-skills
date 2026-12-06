@@ -3,7 +3,7 @@ import json
 import os
 import sys
 
-VERSION = "2.1.0"
+VERSION = "2.5.0"
 
 
 class BVError(Exception):
@@ -114,6 +114,11 @@ def write_audit(audit, out_base, fmt="json"):
     lines += ["", "## 校验", "", "| 项 | 结果 |", "| --- | --- |"]
     for k, v in (audit.get("checks") or {}).items():
         lines.append("| %s | %s |" % (k, v))
+    review = audit.get("rule_review")
+    if review is not None:
+        lines += ["", "## 规则复核", "", "| 规则 | 状态 |", "| --- | --- |"]
+        for key, label in [("satisfied", "通过"), ("not_satisfied", "失败"), ("unverified", "待复核")]:
+            lines.extend("| %s | %s |" % (rule, label) for rule in review[key])
     for key, title in [("dropped", "丢弃/排除"), ("missing", "缺失"), ("limits", "限制")]:
         items = audit.get(key) or []
         lines += ["", "## " + title, ""]

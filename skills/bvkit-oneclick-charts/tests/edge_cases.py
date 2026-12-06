@@ -21,11 +21,11 @@ TWO_ROWS = "m,v\n2024-01,1\n2024-02,2\n"
 results = []
 
 
-def run(tmp, spec):
+def run(tmp, spec, *options):
     path = os.path.join(tmp, "spec.json")
     with open(path, "w", encoding="utf-8") as f:
         json.dump(spec, f, ensure_ascii=False)
-    p = subprocess.run([sys.executable, CLI, "render", "--spec", path],
+    p = subprocess.run([sys.executable, CLI, "render", "--spec", path, *options],
                        cwd=tmp, capture_output=True, text=True)
     return p.returncode, (p.stdout or "") + (p.stderr or "")
 
@@ -164,6 +164,21 @@ def main():
               and any("A→D" in x for x in d.get("dropped", [])))
         check("sankey 出图且阈值记账", ok, out)
 
+        for kind in ("sankey", "chord"):
+            collision_spec = dict(spec, kind=kind, out="o_collision", data={"rows": [
+                {"src": "甲", "tgt": "其他", "w": 10},
+                {"src": "甲", "tgt": "乙", "w": 100},
+                {"src": "其他", "tgt": "乙", "w": 5},
+            ]})
+            code, out = run(tmp, collision_spec)
+            audit = json.load(open(os.path.join(tmp, "o_collision.audit.json"))) if code == 0 else {}
+            checks = audit.get("checks", {})
+            ok = (code == 0 and checks.get("plotted_total") == 115
+                  and checks.get("input_by_source") == checks.get("plotted_by_source")
+                  and checks.get("aggregation_target") not in (None, "其他")
+                  and "flow_conserved" in audit.get("rule_review", {}).get("satisfied", []))
+            check("%s 已有「其他」时仍保留权重与来源对账" % kind, ok, out)
+
         # 17. chord：出图，负权重剔除
         spec = {"kind": "chord", "out": "o_ch", "title": "t", "note": "示例",
                 "data": {"path": "sk.csv"},
@@ -201,6 +216,13 @@ def main():
         ok = (code == 0 and d.get("checks", {}).get("balanced") is False
               and d.get("checks", {}).get("delta") == -25)
         check("waterfall 对不上标注差额", ok, out)
+
+        code, out = run(tmp, dict(spec, out="o_wf_strict"), "--strict")
+        path = os.path.join(tmp, "o_wf_strict.audit.json")
+        audit = json.load(open(path)) if os.path.exists(path) else {}
+        check("严格模式返回 3 并保留失败审计",
+              code == 3 and "parts_sum_balanced" in audit.get("rule_review", {}).get("not_satisfied", []),
+              out)
 
         # 21. waterfall：缺列给可用列提示
         spec = {"kind": "waterfall", "out": "o_wf3", "title": "t", "data": {"path": "wf.csv"},

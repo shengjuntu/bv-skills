@@ -224,7 +224,7 @@ def main(workdir="/tmp/bvkit_selftest"):
             msg = str(e)
             if "No module named" in msg or "needs the" in msg:
                 # 可选依赖缺失（wordcloud / networkx）不该算失败：环境问题，不是代码问题
-                results[ch] = {"renderer": None, "ok": True, "skipped": msg}
+                results[ch] = {"renderer": None, "ok": None, "skipped": msg}
                 print("  [SKIP] chapter %s: %s —— 可选依赖未安装，跳过（pip install 后可复跑）" % (ch, msg))
                 continue
             failed.append(ch)
@@ -274,7 +274,9 @@ def main(workdir="/tmp/bvkit_selftest"):
                "failed": failed, "pass": all_ok}
     with open(os.path.join(wd, "selftest.json"), "w", encoding="utf-8") as f:
         json.dump(summary, f, ensure_ascii=False, indent=2)
-    print("\nresult: %s (%d chapters, %d failed)" % ("PASS" if all_ok else "FAIL",
-                                                     len(results), len(failed)))
+    skipped = sum("skipped" in result for result in results.values())
+    passed = sum(result["ok"] is True for result in results.values())
+    print("\nresult: %d passed, %d failed, %d skipped; negative checks: %d/%d passed"
+          % (passed, len(failed), skipped, sum(neg.values()), len(neg)))
     print("summary: %s" % os.path.join(wd, "selftest.json"))
     return 0 if all_ok else 1
