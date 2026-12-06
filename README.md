@@ -1,9 +1,22 @@
-# bv-skills v2.7.0
+# bv-skills v2.8.0
 
 把 `beautiful-visualization-skills-v1.0.0`（1 个路由工作台 + bv-01~bv-20）重组为**一个可执行的 skill + 16 个渲染函数 + 审计产物**。
 
 原包 21 个 skill 里 0 个 `.py/.sh/.js`，20 章方法是纯文档，执行时靠人读懂再手写脚本。
 本包保留方法中的可判定部分并固化为代码，其余（分析判断、数据选期）仍由调用方决定。
+
+## v2.8.0 带聚类树的热力图
+
+一张「样本 × 指标」表生成带行列聚类树的热力图。相似的样本和指标自动排到一起，
+可指定标准化方式、距离与连接方法。审核结果记录重排顺序、标准化参数和合并距离。
+
+```bash
+cd skills/bvkit-oneclick-charts
+python3 -m pip install scipy
+python3 scripts/cli.py render --spec references/ex_cluster_heatmap.json --strict
+```
+
+示例将 9 个模拟服务网点聚成 3 组，6 个业务指标聚成 3 对。
 
 ## v2.7.0 名单交集图（UpSet）
 
@@ -131,6 +144,7 @@ bv-skills-v2.5.0/
 python3 -m pip install matplotlib numpy
 python3 -m pip install networkx wordcloud   # 网络图和词云的可选依赖
 python3 -m pip install pandas openpyxl      # 直接读取 .xlsx 时需要
+python3 -m pip install scipy                # 聚类热力图需要
 ```
 
 中文字体（缺了会 `BV_FONT` 中止，不会出豆腐块）：

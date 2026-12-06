@@ -381,6 +381,54 @@ def main():
         code, out = run(tmp, dict(lists, params={"set_columns": ["A", "写错的列"]}))
         check("UpSet 缺列提示可用列", code != 0 and "可用列" in out, out)
 
+        reference = os.path.abspath(os.path.join(HERE, "..", "references"))
+        with open(os.path.join(reference, "ex_cluster_heatmap.json"), encoding="utf-8") as f:
+            clustered = json.load(f)
+        clustered["data"]["path"] = os.path.join(reference, clustered["data"]["path"])
+        clustered["out"] = "o_cluster"
+        code, out = run(tmp, clustered, "--strict")
+        path = os.path.join(tmp, "o_cluster.audit.json")
+        if code == 0:
+            with open(path, encoding="utf-8") as f:
+                audit = json.load(f)
+        else:
+            audit = {}
+        row_groups = [set(audit.get("row_order", [])[i:i + 3]) for i in range(0, 9, 3)]
+        col_groups = [set(audit.get("column_order", [])[i:i + 2]) for i in range(0, 6, 2)]
+        check("聚类热力图双轴聚类得到已知的样本组和指标组",
+              code == 0 and audit["checks"]["cluster_order_complete"]
+              and all(group in row_groups for group in (
+                  {"城北站", "高新站", "机场站"}, {"湖滨站", "大学城站", "体育馆站"},
+                  {"南港站", "西河站", "老街站"}))
+              and all(group in col_groups for group in (
+                  {"网站访问", "自助下单"}, {"到店咨询", "现场成交"}, {"预约线索", "回访转化"}))
+              and len(audit["clustering"]["rows"]["linkage"]) == 8
+              and len(audit["clustering"]["columns"]["linkage"]) == 5
+              and audit["scaling"]["ddof"] == 0, out)
+
+        small_params = {"row_label": "id", "columns": ["x", "y"], "scale": "column_zscore"}
+        small = dict(clustered, params=small_params, out="o_cluster_small", data={"rows": [
+            {"id": "001", "x": "0.1", "y": 1}, {"id": "1", "x": "0.1", "y": 3},
+            {"id": "003", "x": "0.1", "y": 5},
+        ]})
+        code, out = run(tmp, small, "--strict")
+        path = os.path.join(tmp, "o_cluster_small.audit.json")
+        if code == 0:
+            with open(path, encoding="utf-8") as f:
+                audit = json.load(f)
+        check("聚类热力图按列标准化识别常量列，保留样本编号",
+              code == 0 and audit["scaling"]["constant_vectors"] == ["x"]
+              and audit["scaling"]["statistics"][0]["std"] == 0
+              and set(audit["row_order"]) == {"001", "1", "003"}, out)
+
+        bad_rows = [{"id": "甲", "x": 1, "y": None}, {"id": "乙", "x": 3, "y": 4}]
+        code, out = run(tmp, dict(small, data={"rows": bad_rows}))
+        check("聚类热力图缺失值报样本和指标", code != 0 and "样本「甲」的指标「y」" in out, out)
+        code, out = run(tmp, dict(small, params=dict(small_params, metric="correlation", linkage="ward")))
+        check("聚类热力图 Ward 连接法限制为欧氏距离", code != 0 and "需要欧氏距离" in out, out)
+        code, out = run(tmp, dict(small, params=dict(small_params, metric="correlation")))
+        check("聚类热力图提示相关距离中的常量向量", code != 0 and "聚类向量为常量" in out, out)
+
     failed = [r for r in results if not r[1]]
     print("\nresult: %s (%d checks, %d failed)" % ("PASS" if not failed else "FAIL",
                                                    len(results), len(failed)))

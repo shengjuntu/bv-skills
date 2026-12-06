@@ -2,10 +2,10 @@
 name: bvkit-oneclick-charts
 display_name: '数据可视化一键出图'
 display_name_en: 'One-Click Data Visualization'
-description: '把一份表格（Excel/XLSX/CSV/JSON）或一句作图需求，变成一张带审计的静态图。用户说"画个柱状图/条形图/饼图""画个折线图/趋势图""做个数据可视化""把这份数据画成热力图/散点图/网络图/词云/矩阵/多阶段桑基图/集合交集图/弦图/瀑布图/森林图""这个数据该用什么图""出一张能核对口径的图""画图但别补零、别用双轴""给报告或 PPT 配张图"时使用。输出 png/svg/pdf/wav/gif。不用于海报、插画、写实图片和纯装饰图。'
-description_zh: '把 Excel/CSV/JSON 数据表或一句话变成静态图：柱状图、饼图、折线趋势图、热力图、散点图、网络图、桑基图（含多阶段）、弦图、瀑布图、森林图（meta 分析）、矩阵图、词云、小倍数、集合交集图（UpSet）等 24 种，PNG/SVG/PDF 任选。做图、做报表、给汇报配图都能直接跑。每张图附口径审计：柱状图强制 0 基线、饼图超 8 类合并「其他」、森林图校验置信区间上下限、补零与缺失会被标注拦下。适合数据分析、周报月报、PPT 与论文插图。'
-description_en: 'Turns an Excel/CSV table or a plain-language intent into an audited static chart, including bar, pie, line trend, heatmap, scatter, network, multi-stage Sankey, UpSet plot, chord, waterfall, forest plot (meta-analysis), matrix, word cloud and small multiples. Exports PNG/SVG/PDF. Every chart ships with a provenance audit. Bars are pinned to a zero baseline, pies cap at 8 slices with an auto Other bucket, forest plots validate CI bounds, and zero-fills and missing cells are flagged. For data analysis, reports, slides and papers; not for posters or decorative art.'
-version: '2.7.0'
+description: '把一份表格（Excel/XLSX/CSV/JSON）或一句作图需求，变成一张带审计的静态图。用户说"画个柱状图/条形图/饼图""画个折线图/趋势图""做个数据可视化""把这份数据画成热力图/聚类热力图/散点图/网络图/词云/矩阵/多阶段桑基图/集合交集图/弦图/瀑布图/森林图""这个数据该用什么图""出一张能核对口径的图""画图但别补零、别用双轴""给报告或 PPT 配张图"时使用。输出 png/svg/pdf/wav/gif。不用于海报、插画、写实图片和纯装饰图。'
+description_zh: '把 Excel/CSV/JSON 数据表或一句话变成静态图：柱状图、饼图、折线趋势图、热力图、散点图、网络图、桑基图（含多阶段）、弦图、瀑布图、森林图（meta 分析）、矩阵图、词云、小倍数、集合交集图（UpSet）、带聚类树的热力图等 25 种，PNG/SVG/PDF 任选。做图、做报表、给汇报配图都能直接跑。每张图附口径审计：柱状图强制 0 基线、饼图超 8 类合并「其他」、森林图校验置信区间上下限、补零与缺失会被标注拦下。适合数据分析、周报月报、PPT 与论文插图。'
+description_en: 'Turns an Excel/CSV table or a plain-language intent into an audited static chart, including bar, pie, line trend, heatmap, clustered heatmap with dendrograms, scatter, network, multi-stage Sankey, UpSet plot, chord, waterfall, forest plot (meta-analysis), matrix, word cloud and small multiples. Exports PNG/SVG/PDF. Every chart ships with a provenance audit. Bars are pinned to a zero baseline, pies cap at 8 slices with an auto Other bucket, forest plots validate CI bounds, and zero-fills and missing cells are flagged. For data analysis, reports, slides and papers; not for posters or decorative art.'
+version: '2.8.0'
 author: 'shengjuntu'
 allowed-tools:
   - Bash
@@ -18,6 +18,7 @@ tags:
   - 饼图
   - 趋势图
   - 热力图
+  - 聚类热力图
   - 散点图
   - 网络图
   - 桑基图
@@ -30,9 +31,9 @@ tags:
   - Excel
   - CSV
   - 数据分析
-examples_zh: ['把这个 Excel 表画成柱状图，从高到低排', '比较这五份名单，画出只在每种组合里出现的成员数', '用这份表画出用户从获客、注册、试用到付费的多阶段桑基图']
-examples_en: ['Turn this Excel table into a bar chart sorted high to low', 'Compare these five lists and plot their exact intersections', 'Draw the acquisition-to-payment journey as a multi-stage Sankey']
-compatibility: 'python3.9+ 与 matplotlib、numpy；网络需 networkx，词云需 wordcloud，读取 XLSX 需 pandas 与 openpyxl；需系统 CJK 字体（缺失直接报 BV_FONT 中止）。'
+examples_zh: ['按相似性对这张样本指标表聚类，画出带行列树的热力图', '比较这五份名单，画出只在每种组合里出现的成员数', '用这份表画出用户从获客、注册、试用到付费的多阶段桑基图']
+examples_en: ['Show a clustered heatmap with row and column dendrograms for this table', 'Compare these five lists and plot their exact intersections', 'Draw the acquisition-to-payment journey as a multi-stage Sankey']
+compatibility: 'python3.9+ 与 matplotlib、numpy；网络需 networkx，词云需 wordcloud，读取 XLSX 需 pandas 与 openpyxl，聚类热力图需 SciPy；需系统 CJK 字体（缺失直接报 BV_FONT 中止）。'
 ---
 
 # 数据可视化一键出图
@@ -69,6 +70,7 @@ python3 scripts/cli.py selftest                 # 13 个内置样例 + 5 个反�
 | 类别之间比高低 | `bar` | 一列类别 + 一列数值（可多列做分组柱） |
 | 各部分占多少 | `pie` | 一列类别 + 一列数值 |
 | 随时间的走势 | `trend` | 一列时间 + 一列数值（可再加一列事件文字） |
+| 按相似性同时重排样本和指标 | `cluster_heatmap` | 一列样本名，至少两列数值指标 |
 | 两个类别的交叉计数 | `heatmap` | 两列分类（或已交叉计数的三列） |
 | 期望和实际差在哪 | `compare` | 期望一组关系 + 实际一组，或两列期望/实际值 |
 | 多变量的整体形态 | `matrix` | 若干行若干列的多变量数值 |
@@ -100,6 +102,7 @@ python3 scripts/cli.py selftest                 # 13 个内置样例 + 5 个反�
 | 饼图、环形图、占比、构成、各占多少 | `pie` |
 | 折线图、趋势、走势、随时间变化、月活/营收曲线 | `trend` |
 | 图上标事件、标注某天发生了什么、涨跌原因 | `trend` + 事件列 |
+| 聚类树、双向聚类、哪些样本或指标表现相似 | `cluster_heatmap` |
 | 热力图、颜色深浅、哪块最密 | `heatmap` |
 | 日历热力图、按时段/小时分布 | `window_heatmap` |
 | 散点图、聚类、异常点、相关性 | `scatter` |
@@ -141,6 +144,13 @@ JSON 审计包含各阶段、相邻转移和完整路径的汇总。
 在 Excel 中将带前导零的编号存为文本。
 
 示例见 [ex_upset.json](references/ex_upset.json)，参数和审计口径见 [params.md](references/params.md)。
+
+## 带聚类树的热力图
+
+用 `params.row_label` 指定唯一样本名，用 `params.columns` 选择至少两个数值指标。
+单位或量级不同时可设 `scale: column_zscore`，比较每个样本在各指标上的相对高低。
+先处理缺失值，再运行聚类。JSON 审计给出标准化参数、行列排序和合并距离。
+示例见 [ex_cluster_heatmap.json](references/ex_cluster_heatmap.json)，可选算法见 [params.md](references/params.md)。
 
 ## spec 格式
 

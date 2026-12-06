@@ -210,6 +210,12 @@ def validate(rows, spec=None, meta=None):
             category_cols = padding_cols
         else:
             category_cols = {col for col in (params.get("item"), params.get("set")) if isinstance(col, str)}
+    if chapter == "28":
+        label = params.get("row_label")
+        category_cols = {label} if isinstance(label, str) else set()
+        metric_cols = params.get("columns")
+        if isinstance(metric_cols, list):
+            extra_cols.extend(metric_cols)
     if category_cols:
         extra_cols.extend([*date_cols, *(spec.get("primary_key") or []),
                            *(b["col"] for b in spec.get("bounds") or [])])

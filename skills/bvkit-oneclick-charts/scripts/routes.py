@@ -30,6 +30,7 @@ ROUTES = {
     "23": ("sankey", "流量去向（桑基图），支持两列边表与多阶段路径表"),
     "24": ("chord", "关系弦图，弧长与线宽按权重比例"),
     "25": ("waterfall", "变化拆解（瀑布图），分项之和核对总变化"),
+    "28": ("cluster_heatmap", "带聚类树的热力图，按相似性重排样本与指标"),
     "27": ("upset", "集合交集图，比较多个名单的精确重叠组合"),
     "26": ("forest", "效应量森林图（meta 分析），每行一项研究+CI，合并效应菱形"),
 }
@@ -63,6 +64,7 @@ RULES = {
     "23": ["flow_conserved", "threshold_declared"],
     "24": ["threshold_declared", "flow_conserved"],
     "25": ["parts_sum_balanced", "zero_baseline"],
+    "28": ["cluster_input_finite", "cluster_order_complete", "colorbar_present"],
     "27": ["exact_intersections", "display_coverage_recorded"],
     "26": ["ci_ordered", "ref_line_present", "pooled_declared", "effect_scale_declared"],
 }
@@ -108,7 +110,7 @@ RULE_DOC = {
     "simulated_vs_observed": "多模态必须区分模拟/观测/展示变换",
     "mapping_declared": "数值→感官的映射公式必须写出",
     "params_recorded": "体数据必须记录网格/σ/切片位置",
-    "colorbar_present": "切片图必须带色标且统一值域",
+    "colorbar_present": "带颜色数值编码的图须有色标，多个切片使用统一值域",
     "slice_position_stated": "切片位置必须写在标题里",
     "static_alternative": "动画必须提供静态替代视图",
     "identity_preserved": "动画过渡必须保持对象身份（同色同大小）",
@@ -121,6 +123,8 @@ RULE_DOC = {
     "nonpositive_dropped": "零值与负值无法参与占比，必须剔除并记录，不得当成 0% 画",
     "flow_conserved": "流量图必须声明总量，且带宽与流量严格成比例",
     "parts_sum_balanced": "瀑布图分项之和必须等于声明的总变化，差额必须标注，不得静默抹平",
+    "cluster_input_finite": "所有参与聚类的指标均为有限数",
+    "cluster_order_complete": "行列按树叶排序，每个样本与指标各出现一次",
     "exact_intersections": "每个成员只计入一个精确组合，并核对各名单人数与去重总数",
     "display_coverage_recorded": "图中省略的交集组合与人数在图上声明，审计保留全部计数",
     "ci_ordered": "森林图每项研究必须满足 下限<=效应量<=上限，写反或越界必须剔除并记录",
@@ -165,6 +169,7 @@ KINDS = {
     "sankey": ("23", "两列节点与权重，或按顺序排列的阶段列与可选权重", "桑基图，带宽=流量，可跨阶段追踪路径"),
     "chord": ("24", "两列节点 + 一列权重（与 network 同格式）", "关系弦图，弧长与线宽按权重比例"),
     "waterfall": ("25", "一列类别 + 一列增减数值（可标期初/期末）", "瀑布图，分项核对总变化，差额标注"),
+    "cluster_heatmap": ("28", "一列样本名、两列或更多数值指标", "带聚类树的热力图，按相似性重排行与列"),
     "upset": ("27", "多列独立名单，或成员列 + 名单列", "集合交集图，比较多个名单只在哪些组合中出现"),
     "forest": ("26", "研究名 + 效应量 + CI下限 + CI上限（可选权重）", "森林图（meta 分析），无效线+合并效应菱形"),
 }

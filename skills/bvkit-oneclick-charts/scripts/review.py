@@ -90,6 +90,8 @@ def review_audit(audit, chapter):
         "nonpositive_dropped": ("nonpositive_dropped", True),
         "flow_conserved": ("flow_conserved", True),
         "parts_sum_balanced": ("balanced", True),
+        "cluster_input_finite": ("cluster_input_finite", True),
+        "cluster_order_complete": ("cluster_order_complete", True),
         "exact_intersections": ("exact_intersections", True),
         "display_coverage_recorded": ("display_coverage_recorded", True),
         "ci_ordered": ("ci_ordered", True),

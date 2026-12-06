@@ -12,6 +12,7 @@ from renderers4 import render_chord, render_sankey
 from renderers5 import render_waterfall
 from renderers6 import render_forest
 from renderers7 import render_upset
+from renderers8 import load_cluster_matrix, render_cluster_heatmap
 from review import format_findings, review_audit, review_spec
 from routes import KINDS, ROUTES, kind_info, resolve_kind, rules_for, route
 from validate import load_table, print_report, to_audit_checks, validate
@@ -26,6 +27,7 @@ ALL_RENDERERS["chord"] = render_chord
 ALL_RENDERERS["waterfall"] = render_waterfall
 ALL_RENDERERS["forest"] = render_forest
 ALL_RENDERERS["upset"] = render_upset
+ALL_RENDERERS["cluster_heatmap"] = render_cluster_heatmap
 
 
 def _load_spec(path):
@@ -54,7 +56,7 @@ def _resolve(spec, spec_dir=None):
     if chapter is None:
         raise BVError(
             "spec 需要一个图表类型：'kind'（推荐，如 trend/heatmap/network/facets）"
-            "或 'chapter'（01-27）。跑 guide 子命令看全部 kind。"
+            "或 'chapter'（01-28）。跑 guide 子命令看全部 kind。"
         )
     renderer = spec.get("renderer")
     if not renderer:
@@ -65,7 +67,7 @@ def _resolve(spec, spec_dir=None):
     path = data.get("path")
     path = _data_path(path, spec_dir)
     if path:
-        rows, meta = load_table(path, sheet=data.get("sheet"), preserve_identifiers=renderer == "upset")
+        rows, meta = load_table(path, sheet=data.get("sheet"), preserve_identifiers=renderer in ("upset", "cluster_heatmap"))
     elif data.get("rows"):
         rows, meta = data["rows"], {"path": "inline"}
     else:
@@ -107,7 +109,7 @@ def cmd_inspect(args):
         rd, task = route(ch)
     except KeyError:
         raise BVError(
-            "不认识 %r。可用图表类型（kind）: %s；也可以直接给章节号 01-27。"
+            "不认识 %r。可用图表类型（kind）: %s；也可以直接给章节号 01-28。"
             "跑 `cli.py guide` 看每种类型需要什么数据。" % (t, ", ".join(sorted(KINDS)))
         )
     print("chapter %s -> renderer %s" % (ch, rd))
@@ -143,7 +145,9 @@ def cmd_validate(args):
     if args.spec and not args.data:
         path = _data_path(path, os.path.dirname(os.path.abspath(args.spec)))
     rows, meta = load_table(path, sheet=data.get("sheet"),
-                            preserve_identifiers=str(spec.get("chapter")) == "27")
+                            preserve_identifiers=str(spec.get("chapter")) in ("27", "28"))
+    if str(spec.get("chapter")) == "28":
+        load_cluster_matrix(rows, spec.get("params") or {})
     report, prepared = validate(rows, spec=spec, meta=meta)
     print_report(report)
     if spec.get("review", True):
@@ -206,7 +210,7 @@ def cmd_render(args):
     if renderer == "wordcloud":
         p.setdefault("font_path", style["font_path"])
     # bar/pie 的类别列必须保留原始写法：validate 会把 "2024-01" 解析成 float，类别名就毁了
-    draw_rows = raw_rows if renderer in ("bar", "pie", "sankey", "chord", "waterfall", "forest", "upset") else rows
+    draw_rows = raw_rows if renderer in ("bar", "pie", "sankey", "chord", "waterfall", "forest", "upset", "cluster_heatmap") else rows
     fig, audit = ALL_RENDERERS[renderer](draw_rows, p, dict(spec, chapter=chapter, out=out), meta)
     formats = spec.get("formats") or ["png"]
     written = export(fig, out, formats=formats)
@@ -245,7 +249,7 @@ def cmd_review(args):
     report = None
     if data.get("path"):
         rows, meta = load_table(_data_path(data["path"], os.path.dirname(os.path.abspath(args.spec))),
-                                sheet=data.get("sheet"), preserve_identifiers=str(spec.get("chapter")) == "27")
+                                sheet=data.get("sheet"), preserve_identifiers=str(spec.get("chapter")) in ("27", "28"))
         report, _ = validate(rows, spec=spec, meta=meta)
     findings = review_spec(spec, report)
     if report:

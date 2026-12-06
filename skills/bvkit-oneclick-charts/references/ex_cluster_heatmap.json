@@ -1,0 +1,14 @@
+{
+  "kind": "cluster_heatmap",
+  "out": "out/cluster_outlets",
+  "title": "哪些网点的业务特征相似？",
+  "note": "模拟数据。每个指标单独标准化，红色表示高于该指标的平均值，蓝色表示低于平均值。",
+  "data": {"path": "cluster_outlets.csv"},
+  "params": {
+    "row_label": "网点",
+    "columns": ["到店咨询", "网站访问", "回访转化", "自助下单", "预约线索", "现场成交"],
+    "scale": "column_zscore",
+    "metric": "euclidean",
+    "linkage": "average"
+  }
+}
