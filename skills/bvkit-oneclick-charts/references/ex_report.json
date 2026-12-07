@@ -1,0 +1,11 @@
+{
+  "kind": "report",
+  "title": "2024 上半年渠道销售分析（带口径审计）",
+  "out": "out/sales_report",
+  "data": {
+    "path": "report_sales.csv"
+  },
+  "params": {
+    "max_charts": 4
+  }
+}

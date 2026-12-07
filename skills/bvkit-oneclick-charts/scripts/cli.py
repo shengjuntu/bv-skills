@@ -1,4 +1,4 @@
-"""bvkit CLI: list / inspect / validate / render / review / selftest."""
+"""bvkit CLI: list / inspect / validate / render / report / review / selftest."""
 import argparse
 import json
 import os
@@ -245,6 +245,30 @@ def cmd_render(args):
     return 3 if args.strict and ra["not_satisfied"] else 0
 
 
+def cmd_report(args):
+    spec = _load_spec(args.spec)
+    spec_dir = os.path.dirname(os.path.abspath(args.spec))
+    data = spec.get("data") or {}
+    if data.get("path") and not os.path.isabs(data["path"]):
+        data = dict(data, path=os.path.join(spec_dir, data["path"]))
+    spec = dict(spec, data=data)
+    from report import build_report
+    result = build_report(spec, force=args.force)
+    print("report:  %s" % result["html"])
+    print("audit:   %s" % result["audit"])
+    print("charts:  %d（成功 %d / 失败 %d）" % (
+        len(result["charts"]), len(result["charts"]) - len(result["chart_errors"]),
+        len(result["chart_errors"])))
+    print("issues:  %d errors / %d warnings" % (len(result["errors"]), len(result["warnings"])))
+    if result["not_satisfied"]:
+        print("not satisfied: %s" % ", ".join(sorted(set(result["not_satisfied"]))))
+    if result["chart_errors"]:
+        print("chart errors:", file=sys.stderr)
+        for e in result["chart_errors"]:
+            print("  - %s" % e, file=sys.stderr)
+    return 3 if args.strict and (result["not_satisfied"] or result["chart_errors"]) else 0
+
+
 def cmd_review(args):
     spec = _load_spec(args.spec)
     if spec.get("kind") or spec.get("chart"):
@@ -295,6 +319,12 @@ def build_parser():
     ren.add_argument("--force", action="store_true")
     ren.add_argument("--strict", action="store_true", help="产物审计有明确失败时返回 3")
     ren.set_defaults(func=cmd_render)
+
+    rp = sub.add_parser("report", help="自动生成带审计卡的单页 HTML 报告")
+    rp.add_argument("--spec", required=True)
+    rp.add_argument("--force", action="store_true", help="数据体检有错误时仍生成报告（默认也会生成，仅记录）")
+    rp.add_argument("--strict", action="store_true", help="审计未满足或图表生成失败时返回 3")
+    rp.set_defaults(func=cmd_report)
 
     rev = sub.add_parser("review", help="渲染前静态评审配置")
     rev.add_argument("--spec", required=True)

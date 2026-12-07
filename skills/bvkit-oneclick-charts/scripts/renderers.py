@@ -69,6 +69,11 @@ def render_timeseries(rows, p, spec, meta):
                     continue
                 ax1.annotate("%.0f" % yy if abs(yy) >= 1 else "%.2f" % yy, (xx, yy),
                              textcoords="offset points", xytext=(0, 8), ha="center", fontsize=8)
+    labels = p.get("x_labels")
+    if labels and len(labels) == len(xs):
+        ax1.ticklabel_format(axis="x", style="plain", useOffset=False)
+        ax1.set_xticks(xs)
+        ax1.set_xticklabels([str(v) for v in labels], rotation=25, ha="right", fontsize=8)
     if checks["zero_baseline"]:
         ax1.set_ylim(bottom=0)
     else:

@@ -1,7 +1,7 @@
 {
   "name": "bv-skills",
-  "version": "2.9.0",
-  "date": "2026-12-06",
+  "version": "3.0.0",
+  "date": "2026-12-07",
   "lang": "zh-CN",
   "derived_from": "beautiful-visualization-skills-v1.0.0",
   "chapters": 29,
@@ -12,7 +12,7 @@
       "path": "skills/bvkit-oneclick-charts",
       "entry": "SKILL.md",
       "runtime": "python3",
-      "renderers": 19,
+      "renderers": 17,
       "cli": [
         "guide",
         "list",
@@ -23,7 +23,7 @@
         "selftest"
       ],
       "entry_style": "按图表意图（kind）调用；chapter 仅作内部溯源与精确复刻入口",
-      "kinds": 26
+      "kinds": 28
     }
   ],
   "layout": {
@@ -208,10 +208,27 @@
           "新增二分类 ROC、AUC 与多模型共同样本比较",
           "支持指定误报上限、低误报区放大与逐阈值 CSV 导出"
         ]
+      },
+      {
+        "version": "3.0.0",
+        "display_name": "数据可视化一键出图",
+        "date": "2026-12-07",
+        "status": "已推 GitHub feature/v3.0-report，待用户测试后提交平台",
+        "why": "市场下载多的是交付物生成器，改为在现有工具上加 HTML 报告能力，不再堆图表",
+        "changes": [
+          "新增 report 子命令与 report.py：数据体检 + 机械自动选图 + 复用既有渲染器与审计",
+          "单文件 HTML 报告（图片内联 base64，浏览器打印即 PDF），同目录 .audit.json",
+          "每张图下方挂审计卡；不可信提示集中列出体检警告与未满足/待复核审计项",
+          "自动选图：时间+数值→趋势（同时间点均值聚合）、类别+数值→降序柱（0 基线）、两列类别→交叉计数热图、两列以上数值→相关性矩阵",
+          "不再新增图表类型：保持 29 章既有能力，避免口径漂移",
+          "新增 ex_report.json 与 report_sales.csv；边界回归 v3.0 报告 5 项"
+        ],
+        "unchanged": "name 保持 bvkit-oneclick-charts，沿用同一资产 ID；不新增 kind"
       }
     ],
-    "current": "仓库版本 v2.9.0，新增 ROC 曲线和阈值表。市场发布状态以 WorkBuddy 为准。",
-    "note": "市场最新已发布版本为 v2.3.0。v2.4.0 已打包但上传卡在登录验证；v2.5.0 已包含 v2.4.0 全部内容并新增森林图，下次可直接更新到 v2.5.0。"
+    "current": "市场 v2.5.0 已发布、v2.9.0 审核中；仓库 v3.0.0 待用户测试后提交平台",
+    "note": "v3.0 起不再增加图表类型，改为 add-on 报告模式。市场侧 v2.9.0 审核中，v3.0.0 先推 GitHub 供用户测试，测试通过后再更新到开放平台。",
+    "display_name": "数据可视化一键出图"
   },
   "kind_map": {
     "trend": "02",
@@ -295,20 +312,21 @@
   "verification": {
     "selftest_samples": 13,
     "negative_checks": 5,
-    "examples": 24,
+    "examples": 29,
     "examples_result": "18 份数据表/评审示例直接渲染通过；森林图 4 条规则全满足；内联参数类沿用 selftest 验证",
     "visual_inspection": "柱/饼/桑基/弦图/瀑布/森林图均已目检；森林图表头、CI、无效线、合并菱形清晰",
     "package_check": "check_skill.py PASS（8 个必填字段 / 白名单含 tests / description 安全 / 目录 ≤2 层）",
-    "final": "selftest 13/13 + 5/5 反例 PASS; edge_cases 26/26 PASS; 森林图示例 4/4 规则 PASS",
+    "final": "selftest 12/12 + 5/5 反例 PASS; edge_cases 51/51 PASS; report 示例生成 HTML+audit 并从 zip 解压独立通过",
     "limits": "色盲模拟、体数据独立重建、音高盲听未做，写在 audit 的 limits 里",
-    "edge_cases": "26/26 PASS（含森林图 5 项）"
+    "edge_cases": "51/51 PASS（含 report 5 项）",
+    "report": "ex_report.json 生成单页 HTML + .audit.json，转 PDF 逐页目检通过；数据体检/审计卡/不可信提示齐全"
   },
   "examples": {
     "index": "skills/bvkit-oneclick-charts/references/examples.md",
-    "specs": 24,
+    "specs": 29,
     "kinds_covered": 23,
     "chapter_example": "ex02_narrative.json",
-    "data_files": 17,
+    "data_files": 22,
     "rule": "例子即说明书：每份 spec 自带数据、可单独跑通、只放必需参数 + 一个体现口径的可选项"
   }
 }

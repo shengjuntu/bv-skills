@@ -1,18 +1,20 @@
 # 例子即说明书
 
-23 个图表类型各有一份可跑 spec，再加 1 份 `chapter` 写法示例。每份都自带数据文件，复制就行，不用先读参数表。
+23 个图表类型各有一份可跑 spec，另有 1 份 HTML 报告模式 spec，再加 1 份 `chapter` 写法示例。每份都自带数据文件，复制就行，不用先读参数表。
 
 在 skill 根目录（含 `SKILL.md` 的那一层）执行：
 
 ```bash
 python3 scripts/cli.py guide                                  # 先看有哪些类型
 python3 scripts/cli.py render --spec references/ex_trend.json  # 照抄一个改
+python3 scripts/cli.py report --spec references/ex_report.json  # 出 HTML 分析报告
 ```
 
 ## 一、按“我想看什么”找例子
 
 | 我想看什么 | 例子 | 数据文件 | 数据长什么样 | 图上该看到 |
 | --- | --- | --- | --- | --- |
+| 一键生成带审计的 HTML 分析报告 | `ex_report.json` | `report_sales.csv` | 月份、渠道、地区、销售额、成本、用户数，含 1 个缺失 | 体检表 + 4 张自动选图 + 每图审计卡 + 不可信提示 |
 | 类别之间比高低 | `ex_bar.json` | `bar_channel.csv` | `渠道,成交额,备注` | 降序柱 + 柱端标值；「线下活动*」留空不补零，0 基线 |
 | 各部分占多少 | `ex_pie.json` | `pie_mix.csv` | `业务线,收入` | 环形 + 中心合计；末尾 3 类并入「其他」，占比之和 100% |
 | 变化从哪来到哪去 | `ex_waterfall.json` | `waterfall_revenue.csv` | `项目,变化` | 阶梯式增减；分项之和核对总变化，对不上明确标注 |

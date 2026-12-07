@@ -3,7 +3,7 @@ import json
 import os
 import sys
 
-VERSION = "2.9.0"
+VERSION = "3.0.0"
 
 
 class BVError(Exception):

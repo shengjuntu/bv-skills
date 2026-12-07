@@ -1,9 +1,27 @@
-# bv-skills v2.9.0
+# bv-skills v3.0.0
 
 把 `beautiful-visualization-skills-v1.0.0`（1 个路由工作台 + bv-01~bv-20）重组为**一个可执行的 skill + 16 个渲染函数 + 审计产物**。
 
 原包 21 个 skill 里 0 个 `.py/.sh/.js`，20 章方法是纯文档，执行时靠人读懂再手写脚本。
 本包保留方法中的可判定部分并固化为代码，其余（分析判断、数据选期）仍由调用方决定。
+
+## v3.0.0 HTML 报告模式（不再新增图表类型）
+
+从 v3.0 起不再堆图表种类，改为在现有 29 章能力上加 `report` 子命令：
+给一份数据表，自动做数据体检、按字段类型机械选图、复用既有渲染器与审计规则，
+产出**单文件 HTML 报告**（图片内联 base64，浏览器打印即 PDF）。
+
+和普通「自动分析」的区别是每章都带**审计卡**与**不可信提示**：
+- 数据体检：行列数、字段类型、缺失、异常值、重复；
+- 自动选图：时间+数值→趋势（同一时间点按均值聚合）、类别+数值→降序柱（0 基线）、两列类别→交叉计数热图（空格标缺失）、两列以上数值→相关性矩阵（常量列/样本不足跳过）；
+- 每张图下方挂口径审计（0 基线、补零、双轴、CI 顺序、流量守恒等）；
+- 不可信提示：数据体检警告和未满足/待复核的审计项集中列出，明确「这里不能直接下结论」；
+- 同目录 `.audit.json` 记录体检、每图审计与失败图错误。
+
+```bash
+cd skills/bvkit-oneclick-charts
+python3 scripts/cli.py report --spec references/ex_report.json
+```
 
 ## v2.9.0 ROC 曲线与阈值导出
 
@@ -122,32 +140,36 @@ v2.0.0 有两个使用层面的问题：市场名称「bvkit 一键出图」看�
 ## 目录
 
 ```
-bv-skills-v2.5.0/
+bv-skills-v3.0.0/
 └── skills/bvkit-oneclick-charts/
     ├── SKILL.md                 # agent 入口 + 市场字段（WorkBuddy 8 个必填项已齐）
-    ├── scripts/                 # 13 个模块平铺（无子目录）
+    ├── scripts/                 # 17 个模块平铺（无子目录）
     │   ├── core.py              # 字体探测/调色板/audit/导出
     │   ├── validate.py          # 编码、类型、年月、缺失、重复、越界
-    │   ├── routes.py            # 23 个 kind → 26 章 → renderer、每章口径规则
+    │   ├── routes.py            # 27 个 kind → 29 章 → renderer、每章口径规则
     │   ├── renderers.py         # timeseries/matrix/network/smallmultiples/geo/volume/multimodal/animation
     │   ├── renderers2.py        # scatter/wordcloud
     │   ├── renderers3.py        # bar/pie
     │   ├── renderers4.py        # chord/sankey
     │   ├── renderers5.py        # waterfall
     │   ├── renderers6.py        # forest（meta 分析森林图）
+    │   ├── renderers7.py        # upset（集合交集图）
+    │   ├── renderers8.py        # clustered heatmap（带行列树的热力图）
+    │   ├── renderers9.py        # roc（二分类 ROC 与阈值导出）
+    │   ├── report.py            # v3.0 HTML 报告：体检+自动选图+审计卡+不可信提示
     │   ├── review.py            # 渲染前静态评审 + 渲染后规则复核
     │   ├── selftest.py          # 13 个样例 + 5 个反例
-    │   ├── cli.py               # guide/list/inspect/validate/review/render/selftest（入口）
+    │   ├── cli.py               # guide/list/inspect/validate/review/render/report/selftest（入口）
     │   └── check_skill.py       # 按 WorkBuddy 规范自检本包
     ├── references/
-    │   ├── examples.md          # 说明书：23 行「我想看什么 → 用哪个例子」索引
-    │   ├── chapters.md          # 26 章 → 图元 → 参数 → 必做口径（回查用）
-    │   ├── params.md            # 16 个渲染函数参数表
+    │   ├── examples.md          # 说明书：27 行「我想看什么 → 用哪个例子」索引
+    │   ├── chapters.md          # 29 章 → 图元 → 参数 → 必做口径（回查用）
+    │   ├── params.md            # 17 个模块参数表（含 report）
     │   ├── errors.md            # 错误码、退出码、"图不对但不报错"排查
-    │   ├── ex*.json             # 24 份 spec（23 个 kind + 1 个 chapter 写法）
-    │   └── *.csv                # 17 份示例数据
+    │   ├── ex*.json             # 29 份 spec（28 个 kind/chapter + 1 个 report）
+    │   └── *.csv                # 22 份示例数据
     └── tests/
-        └── edge_cases.py        # 26 项首跑边界回归
+        └── edge_cases.py        # 51 项首跑边界回归（含 report 5 项）
 ```
 
 目录取舍：`bvkit/`、`examples/` 顶层目录名不在 WorkBuddy 白名单内；且市场解析器**只接受两级目录**（根/一级/文件），三级会被判「目录层级超限」。因此 python 模块直接平铺到 `scripts/`（模块间用同目录 `import`，入口 `scripts/cli.py`），spec 与 csv 平铺到 `references/`。`SKILL.md` 位于包根层，zip 解开第一层即是它。
@@ -206,6 +228,16 @@ v2.5.0 的验证结果：
 | 内联参数类示例 | `route`/`map`/`volume`/`animation` 沿用 selftest 中的参数化样例验证；`ex_*.json` 单独 CLI 运行会因无数据行被拒（既有行为） |
 | `wordcloud` | 当前环境缺 `wordcloud` 包，渲染前会明确报安装提示（既有行为） |
 
+`v3.0.0` 的验证结果：
+
+| 项 | 结果 |
+| --- | --- |
+| `check_skill.py` | PASS（8 个必填字段齐、白名单干净、description 安全、examples ≤3、目录 ≤2 层） |
+| `selftest` | 12/12 章 PASS，5/5 反例 PASS |
+| `tests/edge_cases.py` | 51/51 PASS（v2.9 基线 46 项 + report 5 项） |
+| `report` 模式 | 报告示例 `ex_report.json` 生成单页 HTML + 同目录 `.audit.json`；转 PDF 逐页目检通过；从 zip 解压后可独立生成 |
+| 回归 | v2.6~v2.9 新增图表（多阶段桑基/UpSet/聚类热图/ROC）复测无回归 |
+
 **没做的验证**：色盲模拟（只有色板约束，没有模拟渲染）、体数据的独立重建对照、音高的盲听辨识。这三项在 audit 的 `limits` 里写明，也没有替用户判断"某个阈值选得对不对"——那属于分析决策。
 
 ## WorkBuddy 提交记录
@@ -215,13 +247,13 @@ v2.5.0 的验证结果：
 | 平台 | open.workbuddy.cn 技能市场 |
 | 资产 ID（平台侧） | `os_d3402337d1449c2e` |
 | 市场技能 ID | `skill_2120874585747382272` |
-| 市场展示名称 | 数据图表一键出图（v2.0.0 时为「bvkit 一键出图」） |
+| 市场展示名称 | 数据可视化一键出图（v2.0.0 时为「bvkit 一键出图」） |
 | 市场展示分类 | 数据分析 |
 | 服务类目 | 工具 - 图片处理 |
 | 价格 | 免费 |
-| 版本 | 市场已发布至 v2.3.0；仓库 v2.5.0 待提交（含 v2.4.0 瀑布图与 v2.5.0 森林图） |
+| 版本 | 市场 v2.5.0 已过审发布，v2.9.0 已提交审核；仓库 v3.0.0（HTML 报告模式）待用户测试后提交 |
 | 开发者 | 上海老涂 |
-| 提交 / 发布 | v2.0.0 / v2.1.0 / v2.1.1 已发布；v2.2.0 / v2.2.1 / v2.3.0 已陆续过审发布；v2.4.0 与 v2.5.0 待提交 |
+| 提交 / 发布 | v2.0.0~v2.5.0 已陆续过审发布；v2.9.0 审核中（2026-12-06 提交）；v3.0.0 先发 GitHub 供测试，暂不提交平台 |
 
 v2.1.0 与 v2.1.1 都走「更新版本」入口，平台沿用同一资产 ID `os_d3402337d1449c2e`，未新建资产。
 step2 由包内 frontmatter 自动解析出名称「数据图表一键出图」、能力介绍、3 条示例与版本号；
@@ -230,8 +262,9 @@ step2 由包内 frontmatter 自动解析出名称「数据图表一键出图」�
 v2.5.0 上传包是 `bvkit-oneclick-charts-2.5.0.zip`（根层 = `SKILL.md` + `references/` + `scripts/` + `tests/`，97 K）。
 首轮上传曾失败在「目录层级超限 — 仅支持两级目录」，平铺后解析通过并生成技能 ID；v2.2.0 之后加入的 `tests/` 已随 v2.3.0 过审发布。
 
-**当前版本对齐**：市场最新已发布版本为 v2.3.0（含桑基图与弦图）。v2.4.0（瀑布图）已打包但上传流程卡在登录验证；
-v2.5.0 在 v2.4.0 基础上再加入森林图，因此下次提交可直接更新到 v2.5.0，无需先单独上传 v2.4.0。
+**当前版本对齐**：市场 v2.5.0 已过审公开，v2.9.0（含 v2.6~v2.9 全部图表）已提交审核。
+v3.0.0 在 v2.9.0 基础上新增 HTML 报告模式，不新增图表类型；先推 GitHub 供测试，测试通过后再更新到开放平台。
+上传包为 `bvkit-oneclick-charts-3.0.0.zip`（根层 = `bvkit-oneclick-charts/`，内含 `SKILL.md` + `references/` + `scripts/` + `tests/`）。
 
 
 ## 与原包的关系

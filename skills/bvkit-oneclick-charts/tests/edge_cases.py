@@ -31,6 +31,15 @@ def run(tmp, spec, *options):
     return p.returncode, (p.stdout or "") + (p.stderr or "")
 
 
+def run_report(tmp, spec, *options):
+    path = os.path.join(tmp, "report_spec.json")
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(spec, f, ensure_ascii=False)
+    p = subprocess.run([sys.executable, CLI, "report", "--spec", path, *options],
+                       cwd=tmp, capture_output=True, text=True)
+    return p.returncode, (p.stdout or "") + (p.stderr or "")
+
+
 def check(name, cond, detail=""):
     results.append((name, bool(cond), detail))
     print("  [%s] %s%s" % ("PASS" if cond else "FAIL", name,
@@ -466,6 +475,35 @@ def main():
         check("ROC 拒绝只有一个类别的共同样本", code != 0 and "共同有效样本" in out, out)
         code, out = run(tmp, dict(roc, data={"rows": [roc_rows[0], dict(roc_rows[1], A="inf")]}))
         check("ROC 非有限得分指出原数据行和列", code != 0 and "数据第 2 行的得分列「A」" in out, out)
+
+        # --- report 模式（v3.0）---
+        mixed = ("month,channel,sales,cost\n"
+                 "2024-01,A,10,7\n2024-01,B,12,8\n"
+                 "2024-02,A,14,9\n2024-02,B,16,10\n"
+                 "2024-03,A,18,11\n2024-03,B,20,12\n")
+        open(os.path.join(tmp, "report_mixed.csv"), "w", encoding="utf-8").write(mixed)
+        report_spec = {"kind": "report", "title": "t", "out": "r1",
+                       "data": {"path": "report_mixed.csv"}, "params": {"max_charts": 4}}
+        code, out = run_report(tmp, report_spec)
+        html_p = os.path.join(tmp, "r1.html")
+        audit_p = os.path.join(tmp, "r1.audit.json")
+        html_text = open(html_p, encoding="utf-8").read() if os.path.exists(html_p) else ""
+        check("report 生成单文件 HTML 与审计", code == 0 and os.path.exists(html_p)
+              and os.path.exists(audit_p) and "带口径审计" in html_text
+              and "不可信提示" in html_text, out)
+
+        code, out = run_report(tmp, dict(report_spec, out="r2", data={"path": "empty.csv"}))
+        check("report 空表报 BV_DATA", code != 0 and "BV_DATA" in out and "空表" in out, out)
+
+        code, out = run_report(tmp, dict(report_spec, out="r3", data={"path": "not_there.csv"}))
+        check("report 数据文件不存在可读报错", code != 0 and "not found" in out, out)
+
+        code, out = run_report(tmp, dict(report_spec, out="r4", data={"path": "d.csv"}))
+        check("report 只有时间+数值也能出报告", code == 0
+              and os.path.exists(os.path.join(tmp, "r4.html")), out)
+
+        code, out = run_report(tmp, dict(report_spec, out="r5", data={"path": "report_mixed.csv"}), "--strict")
+        check("report strict 在无规则失败时返回 0", code == 0, out)
 
     failed = [r for r in results if not r[1]]
     print("\nresult: %s (%d checks, %d failed)" % ("PASS" if not failed else "FAIL",

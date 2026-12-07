@@ -2,10 +2,10 @@
 name: bvkit-oneclick-charts
 display_name: '数据可视化一键出图'
 display_name_en: 'One-Click Data Visualization'
-description: '把一份表格（Excel/XLSX/CSV/JSON）或一句作图需求，变成一张带审计的静态图。用户说"画个柱状图/条形图/饼图""画个折线图/趋势图""做个数据可视化""把这份数据画成热力图/聚类热力图/散点图/网络图/词云/矩阵/多阶段桑基图/集合交集图/弦图/瀑布图/森林图/ROC曲线""这个数据该用什么图""出一张能核对口径的图""画图但别补零、别用双轴""给报告或 PPT 配张图"时使用。输出 png/svg/pdf/wav/gif。不用于海报、插画、写实图片和纯装饰图。'
-description_zh: '把 Excel/CSV/JSON 数据表或一句话变成静态图：柱状图、饼图、折线趋势图、热力图、散点图、网络图、桑基图（含多阶段）、弦图、瀑布图、森林图（meta 分析）、矩阵图、词云、小倍数、集合交集图（UpSet）、带聚类树的热力图、ROC 曲线等 26 种，PNG/SVG/PDF 任选。做图、做报表、给汇报配图都能直接跑。每张图附口径审计：柱状图强制 0 基线、饼图超 8 类合并「其他」、森林图校验置信区间上下限、补零与缺失会被标注拦下。适合数据分析、周报月报、PPT 与论文插图。'
-description_en: 'Turns an Excel/CSV table or a plain-language intent into an audited static chart, including bar, pie, line trend, heatmap, clustered heatmap with dendrograms, scatter, network, multi-stage Sankey, UpSet plot, chord, waterfall, binary ROC, forest plot (meta-analysis), matrix, word cloud and small multiples. Exports PNG/SVG/PDF. Every chart ships with a provenance audit. Bars are pinned to a zero baseline, pies cap at 8 slices with an auto Other bucket, forest plots validate CI bounds, and zero-fills and missing cells are flagged. For data analysis, reports, slides and papers; not for posters or decorative art.'
-version: '2.9.0'
+description: '把一份表格（Excel/XLSX/CSV/JSON）或一句需求，变成一张带审计的静态图，或一份自动生成、可打印的 HTML 分析报告。用户说"画个柱状图/条形图/饼图""画个折线图/趋势图""做个数据可视化""把这份数据画成热力图/聚类热力图/散点图/网络图/词云/矩阵/多阶段桑基图/集合交集图/弦图/瀑布图/森林图/ROC曲线""这个数据该用什么图""生成一份数据分析报告""把这份 Excel 出成 HTML 报告""自动分析并出报告""出一张能核对口径的图""画图但别补零、别用双轴""给报告或 PPT 配张图"时使用。输出 png/svg/pdf/wav/gif/html。不用于海报、插画、写实图片和纯装饰图。'
+description_zh: '把 Excel/CSV/JSON 数据表或一句话变成静态图或 HTML 分析报告。静态图支持柱状图、饼图、折线趋势图、热力图、散点图、网络图、桑基图（含多阶段）、弦图、瀑布图、森林图（meta 分析）、矩阵图、词云、小倍数、集合交集图（UpSet）、带聚类树的热力图、ROC 曲线等 26 种，PNG/SVG/PDF 任选。HTML 报告自动做数据体检、机械选图，每张图附口径审计卡和不可信提示，单文件可打印为 PDF。柱状图强制 0 基线、饼图超 8 类合并「其他」、森林图校验置信区间上下限、补零与缺失会被标注拦下。适合数据分析、周报月报、PPT 与论文插图。'
+description_en: 'Turns an Excel/CSV table or a plain-language intent into an audited static chart or a single-file HTML analysis report. Static charts include bar, pie, line trend, heatmap, clustered heatmap with dendrograms, scatter, network, multi-stage Sankey, UpSet plot, chord, waterfall, binary ROC, forest plot, matrix, word cloud and small multiples. The report profiles the table, picks charts mechanically, attaches an audit card to every chart, and lists what cannot be trusted. Exports PNG/SVG/PDF/HTML. Bars are pinned to a zero baseline, pies cap at 8 slices with an auto Other bucket, forest plots validate CI bounds, and zero-fills and missing cells are flagged. For data analysis, reports, slides and papers; not for posters or decorative art.'
+version: '3.0.0'
 author: 'shengjuntu'
 allowed-tools:
   - Bash
@@ -32,16 +32,18 @@ tags:
   - Excel
   - CSV
   - 数据分析
-examples_zh: ['按相似性对这张样本指标表聚类，画出带行列树的热力图', '比较两套语音检测方案的 ROC，找出误报率不超过 1% 时的阈值', '用这份表画出用户从获客、注册、试用到付费的多阶段桑基图']
-examples_en: ['Show a clustered heatmap with row and column dendrograms for this table', 'Compare two speech detectors with ROC curves and find thresholds at up to 1% FPR', 'Draw the acquisition-to-payment journey as a multi-stage Sankey']
-compatibility: 'python3.9+ 与 matplotlib、numpy；网络需 networkx，词云需 wordcloud，读取 XLSX 需 pandas 与 openpyxl，聚类热力图需 SciPy；需系统 CJK 字体（缺失直接报 BV_FONT 中止）。'
+  - HTML报告
+  - 自动分析报告
+examples_zh: ['把这份 Excel 生成一份带口径审计的 HTML 分析报告', '比较两套语音检测方案的 ROC，找出误报率不超过 1% 时的阈值', '用这份表画出用户从获客、注册、试用到付费的多阶段桑基图']
+examples_en: ['Generate a single-file HTML analysis report with audit cards for this Excel table', 'Compare two speech detectors with ROC curves and find thresholds at up to 1% FPR', 'Draw the acquisition-to-payment journey as a multi-stage Sankey']
+compatibility: 'python3.9+ 与 matplotlib、numpy；网络需 networkx，词云需 wordcloud，读取 XLSX 需 pandas 与 openpyxl，聚类热力图需 SciPy；HTML 报告为单文件，内嵌图片，可用浏览器打印为 PDF；需系统 CJK 字体（缺失直接报 BV_FONT 中止）。'
 ---
 
 # 数据可视化一键出图
 
 ## 一句话
 
-给一份数据 + 一句“我想看什么”，出一张图，旁边附一份审计（用了什么口径、丢了什么、哪里没做）。
+给一份数据 + 一句“我想看什么”，出一张图，旁边附一份审计；或者一句话生成一份 HTML 分析报告（数据体检、机械选图、每图审计卡、不可信提示）。
 
 ## 30 秒上手
 
@@ -49,6 +51,7 @@ compatibility: 'python3.9+ 与 matplotlib、numpy；网络需 networkx，词云�
 python3 scripts/cli.py guide                    # 我该选哪种图？列出全部类型和所需数据
 python3 scripts/cli.py render --spec references/ex_trend.json   # 直接跑一份现成例子
 python3 scripts/cli.py render --spec my.json    # 出图 + 审计
+python3 scripts/cli.py report --spec references/ex_report.json  # 出 HTML 分析报告
 python3 scripts/cli.py review --spec my.json    # 只检查配置，不出图
 python3 scripts/cli.py selftest                 # 13 个内置样例 + 5 个反例
 ```
@@ -64,10 +67,33 @@ python3 scripts/cli.py selftest                 # 13 个内置样例 + 5 个反�
 }
 ```
 
+## HTML 报告模式（v3.0）
+
+不想逐张图挑类型时，用 `report` 一句话生成一份单文件报告：
+
+```json
+{
+  "kind": "report",
+  "title": "2024 上半年销售分析",
+  "out": "out/sales_report",
+  "data": {"path": "sales.csv"},
+  "params": {"max_charts": 4}
+}
+```
+
+```bash
+python3 scripts/cli.py report --spec my_report.json
+```
+
+报告包含四块：**数据体检**（列类型、缺失、混合类型、年月陷阱）、**自动选图**（时间→趋势、类别+数值→柱状图、两类别→交叉计数、多数值→相关性矩阵）、**每图审计卡**（规则通过/未满足/待复核）、**不可信提示**（明确列出哪里不能下结论）。图片内嵌在 HTML 里，浏览器直接打印为 PDF；同目录还会写一份 `.audit.json`。
+
+自动选图只按字段类型机械判断，**不推断业务因果**，也不替用户决定指标口径。
+
 ## 选哪种图（不需要记章节号）
 
 | 你想看什么 | `kind` | 你需要有什么数据 |
 | --- | --- | --- |
+| 自动生成一份带审计的 HTML 报告 | `report` | 一份表格即可，自动识别时间/数值/类别列 |
 | 类别之间比高低 | `bar` | 一列类别 + 一列数值（可多列做分组柱） |
 | 各部分占多少 | `pie` | 一列类别 + 一列数值 |
 | 随时间的走势 | `trend` | 一列时间 + 一列数值（可再加一列事件文字） |
@@ -100,6 +126,7 @@ python3 scripts/cli.py selftest                 # 13 个内置样例 + 5 个反�
 
 | 你可能会这么说 | 用哪个 `kind` |
 | --- | --- |
+| 自动生成报告、把这份表出成 HTML 报告、自动分析并出报告 | `report` |
 | 柱状图、条形图、谁多谁少、排名、比高低 | `bar` |
 | 饼图、环形图、占比、构成、各占多少 | `pie` |
 | 折线图、趋势、走势、随时间变化、月活/营收曲线 | `trend` |
